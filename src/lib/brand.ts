@@ -32,6 +32,13 @@ export const APP_TAGLINE = 'nicht mehr allein trainieren'
  */
 export const APP_CLAIM = 'Es ist immer Platz für einen mehr.'
 
+/**
+ * Die oeffentliche Adresse. In der Entwicklung localhost, in Produktion die
+ * eigene Domain. Wird fuer Anmeldelinks, das Teilen von Terminen und die
+ * Wegweiser fuer Suchmaschinen gebraucht.
+ */
+export const APP_URL = (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+
 export const APP_DESCRIPTION =
   'Finde Sportplätze, Bolzplätze, Outdoor-Gyms und Spielplätze in deiner Nähe und verabrede dich dort mit anderen.'
 
