@@ -1,0 +1,237 @@
+# Änderungen
+
+Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
+[Semantic Versioning](https://semver.org/lang/de/). Geplantes steht in
+[ROADMAP.md](ROADMAP.md), Begründungen in [KONZEPT.md](KONZEPT.md).
+
+## [Unreleased]
+
+### Hinzugefügt
+- **Der Name steht nur noch an einer Stelle**, in `src/lib/brand.ts`. Vorher
+  war er über zehn Dateien verteilt. Eine Umbenennung ist jetzt eine Zeile,
+  geprüft durch einen Testlauf mit einem anderen Namen. `sport2gether` ist
+  ausdrücklich ein Platzhalter, bis der echte Name feststeht.
+- **E-Mail-Versand über SMTP**, anbieterunabhängig. `SMTP_URL` und `MAIL_FROM`
+  in der `.env` genügen, damit Anmeldelinks und Benachrichtigungen wirklich
+  rausgehen. Gegen einen echten SMTP-Server geprüft.
+- Jede Nachricht landet zuerst im Postausgang und trägt nach dem Versand
+  `sent_at`. Ein fehlgeschlagener Versand bricht den Vorgang nicht ab.
+
+- **`npm run db:push`**: kopiert die lokale Datenbank auf einen echten
+  Postgres und vergleicht danach jede Tabelle. Das ist der Umzug aus Leitsatz
+  L3 als Befehl. Erstmals wirklich durchgespielt: 16.195 Zeilen kopiert, alle
+  Tabellen identisch, und die vollständige Anwendung läuft unverändert gegen
+  den entfernten Server.
+- Poolgröße über `DATABASE_POOL_MAX` einstellbar, weil Serverless je Instanz
+  einen eigenen Pool öffnet.
+
+### Behoben
+- **Ohne Versanddienst konnte sich in Produktion niemand anmelden**, ohne dass
+  es jemand gemerkt hätte: der Anmeldelink wurde nur in der Entwicklung
+  angezeigt und keine E-Mail versendet. Jetzt sagt die Anmeldung klar, dass
+  der Versand fehlt.
+
+## [0.5.3] — 2026-09-10
+
+### Behoben
+- **Nachbarstädte löschten sich gegenseitig.** Der Import räumte innerhalb
+  eines Rechtecks um das Gebiet auf. Stadtrechtecke überlappen aber stark:
+  Kölns Rechteck reicht weiter nach Osten als Solingens Westrand. Der jeweils
+  letzte Lauf blendete deshalb die Orte der Nachbarstadt aus, in Solingen-Ohligs
+  fast alle. Orte tragen jetzt ihr Importgebiet als Feld, und der Import räumt
+  nur innerhalb des eigenen Gebiets auf.
+
+### Hinzugefügt
+- **Filter nach Zugänglichkeit.** Jeder Ort wird als öffentlich, Schulhof,
+  Vereinsgelände oder kostenpflichtig eingestuft. Die Karte zeigt
+  standardmäßig nur öffentliche Plätze, die anderen sind einzeln zuschaltbar.
+  Die Ortsseite warnt, wenn ein Platz nicht frei zugänglich ist.
+- Monheim am Rhein und Leichlingen mit Witzhelden importiert, damit sind es
+  elf Städte.
+
+## [0.5.2] — 2026-09-04
+
+### Hinzugefügt
+- **Mehrere Städte.** `OSM_IMPORT_AREAS` in der `.env` nimmt eine Liste von
+  Verwaltungsgrenzen, der Import lädt sie nacheinander und merkt sich je
+  Gebiet ein Rechteck. Die Karte sagt, wenn man außerhalb aller geladenen
+  Gebiete schaut. Ausblenden und Mitgliedschaften sind auf das jeweilige
+  Gebiet begrenzt, damit ein Lauf für Wuppertal nichts in Solingen anfasst.
+- **Kartenfilter nach Profil.** Wer im Profil Sportarten angegeben hat, sieht
+  auf der Karte zuerst nur passende Ausstattung. "Alle zeigen" hebt das auf.
+
+### Behoben
+- **Outdoor-Gyms, die Kinderspielplätze sind.** Eine Fitnessstation
+  innerhalb einer Spielplatzfläche zählt jetzt als Spielgerät. In Solingen
+  betraf das 26 von 85 Stationen.
+- Bei Anlagen bestimmt jetzt die eigene Art der Fläche das Kartensymbol, nicht
+  das erste Einzelobjekt darin.
+
+## [0.5.1] — 2026-09-04
+
+Regeln statt Einzelfälle: drei Muster, die an vielen Orten gleichzeitig
+falsch waren.
+
+### Behoben
+- **Reitplätze waren Fußballplätze.** Jedes Spielfeld mit einer Sportart, die
+  der Import nicht kannte, fiel auf Fußball zurück, in Solingen 50 Objekte,
+  davon 44 Reitplätze. Jetzt gilt: kein Raten. Reiten ist eine eigene
+  Ausstattung, andere unbekannte Sportarten (Schießen, Kart) bleiben draußen
+  und werden im Bericht genannt.
+- **Gleichartige Nachbarn blieben getrennt.** Der Radius von 45 m war zu eng,
+  die fünf Reitplätze Verlach liegen 45 bis 70 m auseinander. Der Radius hängt
+  jetzt von der Ausstattung ab: 75 m Regelfall, 100 m Spielplätze, 120 m
+  Reitplätze. Reitanlagen (`leisure=horse_riding`) sind zusätzlich Gelände.
+- **Sieben Spielplatzflächen waren sieben Symbole.** Beim Heranzoomen zeigt die
+  Karte je Anlage und Sportart genau ein Symbol mit Stückzahl, nicht jedes
+  Einzelobjekt.
+- **Ketten.** Ein größerer Radius erzeugt Ketten: zwölf Spielplätze einer
+  Siedlung, jeder 90 m vom nächsten, wurden ein 380 m breiter Sammelort. Ein
+  Sammelort darf jetzt höchstens 200 m breit sein, sonst wird er mit kleinerem
+  Radius geteilt.
+- **Gleichnamige Nachbarflächen.** Zwei Flächen mit demselben OSM-Namen
+  näher als 300 m (Schulhof und Sportplatz der Schule, zwei Teile eines Parks)
+  sind eine Anlage.
+- **Verwaiste Orte.** OSM-Orte, die ein Import nicht mehr liefert, werden
+  ausgeblendet statt stehenzubleiben.
+- **Namenskollision.** Ein selbst gebauter Name, der mit einem echten
+  OSM-Namen zusammenfällt, wird nummeriert: "Bolzplatz Charlottenstraße 2".
+
+### Geändert
+- Kartenpunkte sind jetzt weiße Scheiben mit farbigem Rand und dem Sportsymbol
+  darauf, groß und klein.
+- Der Import endet mit einem Datenqualitätsbericht: unbekannte Sportarten,
+  Sammelorte breiter als 200 m, gleiche Namen unter sichtbaren Orten.
+- Selbsttest um die Tag-Zuordnung erweitert.
+
+## [0.5.0] — 2026-09-04
+
+Version 0.5 "Reichweite" kommt vor 0.4 "Verlässlichkeit", weil alles darin
+ohne Drittanbieter lokal prüfbar ist. Serientermine folgen als 0.6.
+
+### Hinzugefügt
+- **Orten folgen.** Auf jeder Ortsseite gibt es "Folgen". Jeder neue
+  öffentliche Termin dort landet im Posteingang.
+- **Umkreis-Abos** (KONZEPT E8): Mittelpunkt auf der Karte, Radius 1 bis 10
+  km, Aktivitäten. Beliebig viele, einzeln löschbar. Entfernung per
+  Haversine in gewöhnlichem SQL, ohne PostGIS.
+- **Personen folgen** (KONZEPT E6 Ergänzung): einseitig, ohne Bestätigung.
+  Wer jemandem folgt, erfährt, wenn die Person einen öffentlichen Termin
+  anlegt oder zusagt. Private Termine lösen nichts aus.
+- **Öffentliche Profilseite** `/nutzer/<id>`: Name, Sportarten, Text, wem
+  gefolgt wird, kommende öffentliche Termine, Folgen-Knopf, Melden.
+  Teilnehmer und Ersteller auf Terminseiten sind verlinkt.
+- **Posteingang** `/benachrichtigungen` mit Glocke und Zähler im Menü. Jede
+  Nachricht landet dort und zusätzlich im Postausgang für E-Mail. So lässt
+  sich Reichweite ohne Versanddienst prüfen. Nachrücken und Absagen laufen
+  jetzt über denselben Weg.
+- **Ausstattung korrigieren** mit Stückzahl, direkt auf der Ortsseite. Was
+  ein Mensch korrigiert, überschreibt der OSM-Import nicht mehr
+  (`features_edited`). Daneben ein Link zum Objekt in OpenStreetMap für alle,
+  die den Fehler dort für alle beheben wollen.
+- **Eingeben statt Ankreuzen.** Ort anlegen, Ausstattung korrigieren und
+  Umkreis-Abo nutzen ein Eingabefeld mit Vorschlägen und Chips statt 33
+  Kästchen.
+- **Sportsymbole auf der Karte.** Ab Zoom 13 tragen die Punkte dasselbe
+  Emoji wie die Legende, ab Zoom 15 auch die Einzelobjekte einer Anlage. Die
+  Zahl anstehender Termine sitzt als Abzeichen oben rechts.
+- Selbsttest um Abos, Umkreis, Folgen und Posteingang erweitert, 34 Prüfungen.
+
+### Geändert
+- Demo-Daten enthalten Folgen und ein Umkreis-Abo, damit der Posteingang
+  nach `npm run db:seed` gefüllt ist.
+
+## [0.3.0] — 2026-09-04
+
+### Hinzugefügt
+- **Suchfeld** auf der Startseite für Orte, Straßen und Termine. Ein Treffer
+  lässt die Karte hinspringen. "Termin anlegen" im Menü führt zur Ortssuche,
+  man muss den Platz nicht mehr auf der Karte finden.
+- **Anlagen auf der Karte.** Ab Zoom 15 erscheinen der Umriss der Anlage und
+  die Einzelobjekte darin, farbig nach Sportart. Ein Tipp auf die Anlage zeigt
+  die Sportarten zur Auswahl, ein Tipp auf einen einzelnen Platz führt zum
+  selben Ort mit vorgewählter Sportart. Die Ortsseite hat dafür eine Reihe
+  "Hier verabreden für".
+- **Mehr Geländearten** als Eltern beim Import: Freibad und Schwimmbad,
+  Stadion, Schulgelände, Hochschule. In Solingen gehen damit 474 statt 291
+  Objekte in Flächen auf, das Freibad Heide ist jetzt ein Ort mit
+  Beachvolleyball, Tischtennis und Basketball.
+- Hinweis beim Ort-Anlegen, dass der Ort nur in sport2gether gespeichert wird.
+
+### Geändert
+- **Termine fallen nicht aus.** Aus der Mindestzahl wurde eine Wunschzahl, ein
+  Ziel ohne Folgen. Zu zweit statt zu fünft kann man sich trotzdem treffen.
+- Ein Anker, der in einem früheren Import als Mitglied ausgeblendet wurde,
+  wird beim nächsten Import wieder sichtbar.
+- Flächen übernehmen keine Detailangaben ihrer Einzelobjekte mehr. Der
+  Untergrund eines Basketballfelds sagt nichts über den Park.
+
+## [0.2.1] — 2026-09-04
+
+### Behoben
+- **Dieselbe Anlage erschien mehrfach.** OpenStreetMap führt jeden Tennisplatz,
+  jedes Fitnessgerät und jede Tischtennisplatte einzeln, in OSM zu Recht. Der
+  Import fasst jetzt zusammen: Objekte in einer Sportanlage, einem
+  Freizeitgelände oder einem Park gehören zu dieser Fläche, gleichartige
+  Nachbarn ohne Fläche innerhalb von 45 m werden ein Sammelort. In Solingen
+  wurden aus 1.063 Objekten 760 Orte. Die Ausstattung trägt Stückzahlen
+  ("Tennis ×10"), die Ortsseite nennt, aus wie vielen Objekten sie besteht.
+- Aufgegangene Einzelorte sind ausgeblendet, nicht gelöscht. Termine daran
+  wandern automatisch auf den Sammelort. `place_member` hält die Zuordnung.
+
+### Hinzugefügt
+- `src/lib/cluster.ts` mit Punkt-in-Polygon, Flächenberechnung und
+  Single-Linkage-Gruppierung, durch den Selbsttest abgedeckt.
+
+## [0.2.0] — 2026-09-04
+
+### Behoben
+- **Karte lud nicht.** MapLibre 6 lädt seinen Web Worker als eigene Datei und
+  leitet die Adresse aus `import.meta.url` ab. Unter Turbopack zeigte das ins
+  Leere, der Worker kam als 404-HTML zurück, die Karte blieb still leer. Worker
+  und Shared-Chunk liegen jetzt als statische Dateien unter `public/maplibre/`
+  (automatisch kopiert vor `dev`, `build` und nach `install`), die Adresse wird
+  per `setWorkerUrl` gesetzt.
+- Zähler auf den Kartenpunkten forderten eine Schrift an, die OpenFreeMap nicht
+  liefert. Jetzt `Noto Sans Regular`.
+- Fehlendes Favicon.
+- Orte, die in OSM nur eine Nummer als Namen tragen, hießen "1" und "2".
+
+### Hinzugefügt
+- **Detailangaben aus OpenStreetMap** auf der Ortsseite: Untergrund, Beleuchtung,
+  Überdachung, Öffnungszeiten, Barrierefreiheit, Körbe, Tore, Geräte,
+  Spielgeräte, Altersangabe, Zaun, Preis, Baujahr, Betreiber, Telefon, dazu
+  Freitext aus `description` und `note`. Gespeichert als `place.details`.
+- **Zwei getrennte Listen:** Ausstattung (was am Ort steht) und Aktivität (was
+  Menschen tun). Im Profil und beim Termin gilt die Aktivitätenliste, sie
+  enthält jetzt auch Joggen, Walking, Wandern, Mountainbiken, Inlineskaten,
+  Fitness, SUP, Spikeball, Slackline, Tanzen, Golf, Bowling, Eislaufen.
+- **Neue Ausstattungen:** Treffpunkt, Laufstrecke, MTB-Strecke, Wanderweg,
+  Radstrecke, Kletterwand, Yoga-Platz, Schwimmbad, Fitnessstudio, Golfplatz,
+  Minigolf, Bowling, Eisbahn, Tanzfläche.
+- **Kostenpflichtige Anlagen** kommen aus OSM mit: Golfplätze, Minigolf,
+  Bowlingbahnen, Schwimmbäder, Eisbahnen, Tanzschulen, Fitnessstudios. Sie
+  tragen `is_paid` und, falls vorhanden, die Website als Betreiber-Link, dessen
+  Klicks gezählt werden (E5).
+- Profil: "alle auswählen" und "keine", dazu ein Vorschlagsfeld für fehlende
+  Sportarten (`activity_suggestion`).
+- Filterleiste auf der Karte zeigt die wichtigsten Ausstattungen, der Rest
+  hinter "mehr".
+- Kartenfehler landen in der Browserkonsole statt ins Leere.
+- `ROADMAP.md` mit Versionen, MoSCoW-Gewichtung und Ideenspeicher.
+
+### Geändert
+- Sportanlagen ohne Sportart-Tag bekommen keine geratene Ausstattung mehr,
+  sondern zeigen "Ausstattung noch nicht erfasst".
+- Schach in die Ausstattungsliste aufgenommen (32 Felder in Solingen).
+
+## [0.1.0] — 2026-09-03
+
+### Hinzugefügt
+- Erster MVP: Karte, Orte aus OpenStreetMap (1.099 in Solingen), Ortsseiten,
+  Anmeldung per Magic Link, Termine mit Höchst- und Mindestzahl, Zusagen,
+  Warteliste mit automatischem Nachrücken, Kommentarstrang, Konfliktanzeige,
+  öffentliche und Link-Termine, Absage mit Benachrichtigung, Melden, Profil.
+- Datenbankzugriff über einen Verbindungsstring, lokal PGlite, sonst Postgres.
+- Selbsttest der Kernlogik (`npm run selftest`).
+- `KONZEPT.md` mit allen Entscheidungen und dem Migrationsprüfpunkt.

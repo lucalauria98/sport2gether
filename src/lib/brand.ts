@@ -1,0 +1,48 @@
+/**
+ * Der Name der App, an genau einer Stelle.
+ *
+ * Der endgueltige Name steht noch nicht fest. Bis dahin laeuft alles unter
+ * einem Platzhalter. Umbenennen heisst spaeter: diese Datei aendern, fertig.
+ * Sonst steht der Name nirgends im Code.
+ *
+ * Was beim Umbenennen NICHT hier steht und extra angefasst werden muss:
+ *   - die Domain und die DNS-Eintraege beim Versanddienst
+ *   - MAIL_FROM und APP_URL in der Umgebung
+ *   - der Name des Supabase-Projekts (nur kosmetisch)
+ *   - gedruckte QR-Codes, falls schon welche haengen
+ *
+ * Solange noch keine QR-Codes gedruckt sind und niemand den Namen kennt,
+ * kostet eine Umbenennung Minuten. Danach wird sie teuer.
+ */
+
+export const APP_NAME = 'trovafit'
+
+/**
+ * Ein Teil des Namens wird im Logo farbig gesetzt. Leer lassen, wenn der
+ * Name das nicht hergibt, dann steht er einfarbig da.
+ */
+export const APP_NAME_ACCENT = 'fit'
+
+/** Steht hinter dem Namen im Seitentitel. */
+export const APP_TAGLINE = 'nicht mehr allein trainieren'
+
+/**
+ * Der Satz, der die Haltung traegt. Er sagt in sieben Woertern, was die
+ * Leitsaetze L1 und L2 und die Warteliste aus E12 gemeinsam bedeuten.
+ */
+export const APP_CLAIM = 'Es ist immer Platz für einen mehr.'
+
+export const APP_DESCRIPTION =
+  'Finde Sportplätze, Bolzplätze, Outdoor-Gyms und Spielplätze in deiner Nähe und verabrede dich dort mit anderen.'
+
+/** Zerlegt den Namen fuer das Logo in drei Teile: vor, Akzent, nach. */
+export function brandParts(): [string, string, string] {
+  if (!APP_NAME_ACCENT) return [APP_NAME, '', '']
+  const i = APP_NAME.indexOf(APP_NAME_ACCENT)
+  if (i < 0) return [APP_NAME, '', '']
+  return [
+    APP_NAME.slice(0, i),
+    APP_NAME_ACCENT,
+    APP_NAME.slice(i + APP_NAME_ACCENT.length),
+  ]
+}

@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #111827;
+  --color-muted: #6b7280;
+  --color-line: #e5e7eb;
+  --color-surface: #ffffff;
+  --color-canvas: #f6f7f9;
+  --color-brand: #16a34a;
+  --color-brand-dark: #15803d;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* MapLibre bringt eigenes CSS mit, das wir hier ergaenzen. */
+.maplibregl-popup-content {
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  font-family: inherit;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.12);
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+}

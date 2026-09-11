@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env
+.env.local
+.data
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+scratch
+# Wird von scripts/copy-maplibre-worker.mjs aus node_modules erzeugt
+public/maplibre/
