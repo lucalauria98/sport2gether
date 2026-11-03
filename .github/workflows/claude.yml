@@ -51,6 +51,5 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: claude
           branch_prefix: claude/
-          show_full_output: true
           claude_args: |
             --allowedTools "Bash(npm run typecheck),Bash(npm run selftest),Bash(npm run build),Bash(npm ci),Bash(git:*),Edit,Write,Read,Glob,Grep"
