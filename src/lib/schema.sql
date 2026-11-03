@@ -38,6 +38,10 @@ create table if not exists login_token (
   used_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+-- IP-Adresse der Anfrage, fuer die Begrenzung der Anmeldelinks
+alter table login_token add column if not exists ip text;
+create index if not exists login_token_email_idx on login_token(email, created_at);
+create index if not exists login_token_ip_idx on login_token(ip, created_at);
 
 create table if not exists user_session (
   id          text primary key,
