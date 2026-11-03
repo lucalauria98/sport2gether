@@ -86,6 +86,13 @@ Was dabei **nicht** mitwandert und extra angefasst werden muss:
 werden.** Bis dahin kostet eine Umbenennung Minuten, danach klebt der alte Name
 an Laternen.
 
+## Suchmaschinen
+
+Standardmäßig ist die App für Suchmaschinen gesperrt: `robots.txt` verbietet
+alles, die Sitemap ist leer, die Seiten tragen `noindex`. Zum öffentlichen
+Start `ALLOW_INDEXING=true` in der Umgebung setzen, dann gilt das Verhalten
+aus Leitsatz L5 (Orte und Termine auffindbar).
+
 ## E-Mail-Versand
 
 Läuft über SMTP, nicht über die Schnittstelle eines einzelnen Anbieters. Damit

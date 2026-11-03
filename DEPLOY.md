@@ -66,7 +66,13 @@ NEXT_PUBLIC_MAP_STYLE=https://tiles.openfreemap.org/styles/liberty
 NEXT_PUBLIC_MAP_CENTER_LNG=7.0075
 NEXT_PUBLIC_MAP_CENTER_LAT=51.1660
 NEXT_PUBLIC_MAP_ZOOM=13
+ALLOW_INDEXING=                 (leer lassen im Testlauf, erst zum öffentlichen Start auf true)
 ```
+
+`ALLOW_INDEXING` steuert die Auffindbarkeit: Ohne `true` verbietet
+`robots.txt` alles, die Sitemap ist leer und jede Seite trägt `noindex`. Erst
+wenn Impressum, Datenschutzerklärung und Nutzungsbedingungen stehen, auf `true`
+setzen und neu ausliefern.
 
 ## 6. Domain mit Vercel verbinden
 
@@ -80,7 +86,8 @@ HTTPS richtet Vercel selbst ein.
 - [ ] Karte lädt und zeigt Orte
 - [ ] Termin anlegen, zusagen, absagen
 - [ ] Auf dem Handy öffnen, nicht nur am Rechner
-- [ ] `trovafit.de/robots.txt` und `/sitemap.xml` erreichbar
+- [ ] `trovafit.de/robots.txt` und `/sitemap.xml` erreichbar; im Testlauf
+      steht in `robots.txt` `Disallow: /`
 
 ## Was noch fehlt, bevor es öffentlich wird
 

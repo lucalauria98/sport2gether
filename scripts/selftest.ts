@@ -380,6 +380,14 @@ check('Aeltere IP-Links zaehlen nicht mehr', await authMod.isRateLimited('neu@b.
 check('Erste IP aus x-forwarded-for', authMod.clientIp('9.9.9.9, 10.0.0.1'), '9.9.9.9')
 check('Ohne Kopfzeile keine IP', authMod.clientIp(null), null)
 
+// --- Suchmaschinen ---------------------------------------------------------
+
+const idx = await import('../src/lib/indexing.ts')
+check('Ohne ALLOW_INDEXING gesperrt', idx.indexingAllowed(undefined), false)
+check('Leer bleibt gesperrt', idx.indexingAllowed(''), false)
+check('Anderer Wert bleibt gesperrt', idx.indexingAllowed('yes'), false)
+check('ALLOW_INDEXING=true erlaubt', idx.indexingAllowed('true'), true)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

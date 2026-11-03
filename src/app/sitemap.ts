@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { query } from '@/lib/db'
 import { APP_URL } from '@/lib/brand'
+import { indexingAllowed } from '@/lib/indexing'
 
 /**
  * Verzeichnis aller oeffentlichen Seiten fuer Suchmaschinen (Leitsatz L5).
@@ -13,6 +14,9 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Ohne ALLOW_INDEXING=true bleibt die Sitemap leer.
+  if (!indexingAllowed()) return []
+
   const [places, events] = await Promise.all([
     query<{ id: string; created_at: Date }>(
       `select id, created_at from place where hidden_at is null order by created_at desc limit 45000`,
