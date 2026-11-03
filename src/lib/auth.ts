@@ -55,7 +55,10 @@ export async function requestMagicLink(rawEmail: string): Promise<string> {
     expires,
   ])
 
-  const base = process.env.APP_URL ?? 'http://localhost:3000'
+  // Aufraeumen nebenbei, ohne auf das Ergebnis zu warten
+  void maybePurgeExpired()
+
+  const base =process.env.APP_URL ?? 'http://localhost:3000'
   const link = `${base}/anmelden/${t}`
 
   await send(
@@ -142,4 +145,25 @@ export async function signOut(): Promise<void> {
 export async function purgeExpired(): Promise<void> {
   await query('delete from login_token where expires_at < now()')
   await query('delete from user_session where expires_at < now()')
+}
+
+const PURGE_INTERVAL_MS = 60 * 60_000
+let lastPurge = 0
+
+/**
+ * Raeumt hoechstens einmal pro Stunde auf (je Serverprozess), ohne
+ * anbieterspezifischen Zeitplaner (KONZEPT.md Abschnitt 7). Ein Fehler wird
+ * nur protokolliert und bricht nie den Aufrufer ab. Gibt zurueck, ob
+ * aufgeraeumt wurde.
+ */
+export async function maybePurgeExpired(now: number = Date.now()): Promise<boolean> {
+  if (now - lastPurge < PURGE_INTERVAL_MS) return false
+  lastPurge = now
+  try {
+    await purgeExpired()
+    return true
+  } catch (err) {
+    console.error('Aufraeumen abgelaufener Eintraege fehlgeschlagen:', err)
+    return false
+  }
 }
