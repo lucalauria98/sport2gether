@@ -1,5 +1,9 @@
 import type { MetadataRoute } from 'next'
 import { APP_URL } from '@/lib/brand'
+import { indexingAllowed } from '@/lib/indexing'
+
+// Zur Anfrage auswerten, nicht beim Bauen, damit die Variable zur Laufzeit gilt.
+export const dynamic = 'force-dynamic'
 
 /**
  * Wegweiser fuer Suchmaschinen.
@@ -11,6 +15,10 @@ import { APP_URL } from '@/lib/brand'
  * Ausgenommen sind Einladungslinks und alles, was nur angemeldet Sinn ergibt.
  */
 export default function robots(): MetadataRoute.Robots {
+  // Ohne ALLOW_INDEXING=true ist alles gesperrt (Testlauf).
+  if (!indexingAllowed()) {
+    return { rules: { userAgent: '*', disallow: '/' } }
+  }
   return {
     rules: {
       userAgent: '*',

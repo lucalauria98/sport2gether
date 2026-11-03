@@ -4,14 +4,20 @@ import { currentUser } from '@/lib/auth'
 import { unreadCount } from '@/lib/notify'
 import { signOutAction } from '@/lib/actions'
 import './globals.css'
+import { indexingAllowed } from '@/lib/indexing'
 import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE, brandParts } from '@/lib/brand'
 
-export const metadata: Metadata = {
-  title: {
-    default: `${APP_NAME} — ${APP_TAGLINE}`,
-    template: `%s · ${APP_NAME}`,
-  },
-  description: APP_DESCRIPTION,
+// Pro Anfrage, damit ALLOW_INDEXING zur Laufzeit gilt (der Layout liest ohnehin Cookies).
+export function generateMetadata(): Metadata {
+  return {
+    title: {
+      default: `${APP_NAME} — ${APP_TAGLINE}`,
+      template: `%s · ${APP_NAME}`,
+    },
+    description: APP_DESCRIPTION,
+    // Ohne ALLOW_INDEXING=true tragen alle Seiten noindex.
+    ...(indexingAllowed() ? {} : { robots: { index: false, follow: false } }),
+  }
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

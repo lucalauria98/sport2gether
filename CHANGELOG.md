@@ -7,6 +7,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Suchmaschinen bleiben draußen, bis die App öffentlich startet**: Ohne
+  `ALLOW_INDEXING=true` verbietet `robots.txt` alles, die Sitemap ist leer und
+  jede Seite trägt `noindex`. Mit der Variable gilt das bisherige Verhalten.
 - **Anmeldelinks sind begrenzt**: höchstens 3 pro E-Mail-Adresse in 30 Minuten
   und 10 pro IP-Adresse in einer Stunde. Wer das überschreitet, sieht die
   Meldung „Bitte warte ein paar Minuten“, unabhängig davon, ob es ein Konto
