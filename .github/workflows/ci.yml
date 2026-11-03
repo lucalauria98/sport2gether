@@ -4,7 +4,9 @@ name: Prüfung
 
 on:
   push:
-    branches: [main]
+    # claude/** laeuft auch beim Push, weil GitHub die pull_request-Laeufe
+    # nach einem Push durch die Claude-App erst nach Freigabe startet
+    branches: [main, 'claude/**']
   pull_request:
 
 jobs:

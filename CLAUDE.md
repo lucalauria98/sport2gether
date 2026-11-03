@@ -48,6 +48,11 @@ Alle drei müssen grün sein. Neue Kernlogik bekommt eine Prüfung in
    bestehenden Einträge: was sich für Nutzer ändert, nicht welche Datei.
 2. Status in [ROADMAP.md](ROADMAP.md) auf ✅ setzen, falls die Funktion dort
    steht.
-3. Pull Request mit `Closes #<Nummer>` in der Beschreibung.
+3. **Pull Request selbst öffnen** mit `gh pr create`, Titel wie das Issue,
+   `Closes #<Nummer>` in der Beschreibung und darunter in zwei, drei Sätzen,
+   was man in der Vorschau ausprobieren kann. Der Mensch prüft vom Handy aus,
+   also konkret: "Auf /anmelden viermal hintereinander anfordern, beim
+   vierten Mal erscheint ...". Gibt es schon einen Pull Request zum Branch,
+   keinen zweiten öffnen.
 4. Ist etwas unklar, eine Entscheidung nötig oder eine Rechtsfrage berührt:
    nicht raten, sondern im Issue fragen und aufhören.
