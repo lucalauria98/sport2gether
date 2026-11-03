@@ -2,12 +2,13 @@
  * Der Name der App, an genau einer Stelle.
  *
  * Der endgueltige Name steht noch nicht fest. Bis dahin laeuft alles unter
- * einem Platzhalter. Umbenennen heisst spaeter: diese Datei aendern, fertig.
+ * einem Platzhalter. Umbenennen heisst spaeter: Umgebungsvariablen aendern
+ * (NEXT_PUBLIC_APP_NAME usw.) und neu deployen, keine Codeaenderung.
  * Sonst steht der Name nirgends im Code.
  *
  * Was beim Umbenennen NICHT hier steht und extra angefasst werden muss:
  *   - die Domain und die DNS-Eintraege beim Versanddienst
- *   - MAIL_FROM und APP_URL in der Umgebung
+ *   - MAIL_FROM (faellt ohne Angabe auf den Namen zurueck) und APP_URL
  *   - der Name des Supabase-Projekts (nur kosmetisch)
  *   - gedruckte QR-Codes, falls schon welche haengen
  *
@@ -15,22 +16,30 @@
  * kostet eine Umbenennung Minuten. Danach wird sie teuer.
  */
 
-export const APP_NAME = 'trovafit'
+// Wichtig: NEXT_PUBLIC_-Variablen muessen mit ihrem vollen Namen stehen
+// (kein process.env[name]), sonst setzt Next.js sie beim Build nicht ein.
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || 'trovafit'
 
 /**
  * Ein Teil des Namens wird im Logo farbig gesetzt. Leer lassen, wenn der
- * Name das nicht hergibt, dann steht er einfarbig da.
+ * Name das nicht hergibt, dann steht er einfarbig da. Ohne Angabe gilt
+ * 'fit', und nur wenn der Name gar nicht gesetzt ist; bei eigenem Namen ohne
+ * eigenen Akzent bleibt das Logo einfarbig.
  */
-export const APP_NAME_ACCENT = 'fit'
+export const APP_NAME_ACCENT =
+  process.env.NEXT_PUBLIC_APP_NAME_ACCENT ??
+  (process.env.NEXT_PUBLIC_APP_NAME ? '' : 'fit')
 
 /** Steht hinter dem Namen im Seitentitel. */
-export const APP_TAGLINE = 'nicht mehr allein trainieren'
+export const APP_TAGLINE =
+  process.env.NEXT_PUBLIC_APP_TAGLINE || 'nicht mehr allein trainieren'
 
 /**
  * Der Satz, der die Haltung traegt. Er sagt in sieben Woertern, was die
  * Leitsaetze L1 und L2 und die Warteliste aus E12 gemeinsam bedeuten.
  */
-export const APP_CLAIM = 'Es ist immer Platz für einen mehr.'
+export const APP_CLAIM =
+  process.env.NEXT_PUBLIC_APP_CLAIM || 'Es ist immer Platz für einen mehr.'
 
 /**
  * Die oeffentliche Adresse. In der Entwicklung localhost, in Produktion die

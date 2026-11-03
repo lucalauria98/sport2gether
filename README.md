@@ -69,16 +69,17 @@ Karte zeigt standardmäßig nur öffentliche Plätze, der Rest ist über die Lei
 
 ## Der Name
 
-Der endgültige Name steht noch nicht fest. `sport2gether` ist der Platzhalter.
-Im Code steht der Name an **genau einer Stelle**, in `src/lib/brand.ts`.
-Umbenennen heißt: diese Datei ändern, fertig. Geprüft durch einen Testlauf mit
-einem anderen Namen, danach war kein Rest der alten Schreibweise mehr auf einer
-Seite zu finden.
+Der endgültige Name steht noch nicht fest. Im Code steht der Name an **genau
+einer Stelle**, in `src/lib/brand.ts`, und kommt dort aus Umgebungsvariablen:
+`NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_APP_NAME_ACCENT` (der farbige Teil im
+Logo), `NEXT_PUBLIC_APP_TAGLINE` und `NEXT_PUBLIC_APP_CLAIM`. Umbenennen heißt:
+Variablen ändern und neu ausliefern, keine Codeänderung. Die Werte werden beim
+Build eingesetzt, eine Änderung wirkt also erst nach einem neuen Deploy.
 
 Was dabei **nicht** mitwandert und extra angefasst werden muss:
 
 - Domain und DNS-Einträge beim Versanddienst
-- `MAIL_FROM` und `APP_URL` in der Umgebung
+- `MAIL_FROM` (ohne eigene Angabe gilt der Name) und `APP_URL` in der Umgebung
 - der Name des Supabase-Projekts, nur kosmetisch
 - gedruckte QR-Codes, falls schon welche hängen
 
@@ -101,7 +102,7 @@ Wechsel ist eine Zeile in der `.env`:
 
 ```
 SMTP_URL=smtp://BENUTZER:PASSWORT@smtp-relay.brevo.com:587
-MAIL_FROM=sport2gether <noreply@deine-domain.de>
+MAIL_FROM=<name> <noreply@<domain>>
 ```
 
 Ohne `SMTP_URL` wird nichts versendet. In der Entwicklung erscheint der
