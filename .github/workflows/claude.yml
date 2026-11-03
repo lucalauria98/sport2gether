@@ -52,4 +52,4 @@ jobs:
           label_trigger: claude
           branch_prefix: claude/
           claude_args: |
-            --allowedTools "Bash(npm run typecheck),Bash(npm run selftest),Bash(npm run build),Bash(npm ci),Bash(git:*),Edit,Write,Read,Glob,Grep"
+            --allowedTools "Bash(npm run typecheck),Bash(npm run selftest),Bash(npm run build),Bash(npm ci),Bash(git:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*),Edit,Write,Read,Glob,Grep"
