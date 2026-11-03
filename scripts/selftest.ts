@@ -358,6 +358,28 @@ check('Abgelaufene Sitzungen weg, gueltige bleiben', (await query<{ id: string }
 check('Innerhalb einer Stunde kein zweites Aufraeumen', await authMod.maybePurgeExpired(1_000_000_000_000 + 59 * 60_000), false)
 check('Nach einer Stunde wieder', await authMod.maybePurgeExpired(1_000_000_000_000 + 61 * 60_000), true)
 
+// --- Begrenzung der Anmeldelinks -----------------------------------------------
+
+await exec('delete from login_token')
+const addTok = (n: string, email: string, ip: string | null, ageMin: number) =>
+  exec(`insert into login_token (token, email, expires_at, ip, created_at) values ($1, $2, now() + interval '1 day', $3, now() - make_interval(mins => $4::int))`, [n, email, ip, ageMin])
+for (let i = 0; i < 2; i++) await addTok(`e${i}`, 'x@b.de', null, 5)
+check('Zwei Links: Adresse noch frei', await authMod.isRateLimited('x@b.de', null), false)
+await addTok('e2', 'x@b.de', null, 5)
+check('Drei Links in 30 Minuten: Adresse gesperrt', await authMod.isRateLimited('x@b.de', null), true)
+check('Andere Adresse bleibt frei', await authMod.isRateLimited('y@b.de', null), false)
+await exec(`update login_token set created_at = now() - interval '31 minutes'`)
+check('Aeltere Links zaehlen nicht mehr', await authMod.isRateLimited('x@b.de', null), false)
+for (let i = 0; i < 9; i++) await addTok(`i${i}`, `u${i}@b.de`, '1.2.3.4', 20)
+check('Neun Links von einer IP: noch frei', await authMod.isRateLimited('neu@b.de', '1.2.3.4'), false)
+await addTok('i9', 'u9@b.de', '1.2.3.4', 55)
+check('Zehn Links in einer Stunde: IP gesperrt', await authMod.isRateLimited('neu@b.de', '1.2.3.4'), true)
+check('Andere IP bleibt frei', await authMod.isRateLimited('neu@b.de', '5.6.7.8'), false)
+await exec(`update login_token set created_at = now() - interval '61 minutes' where ip = '1.2.3.4'`)
+check('Aeltere IP-Links zaehlen nicht mehr', await authMod.isRateLimited('neu@b.de', '1.2.3.4'), false)
+check('Erste IP aus x-forwarded-for', authMod.clientIp('9.9.9.9, 10.0.0.1'), '9.9.9.9')
+check('Ohne Kopfzeile keine IP', authMod.clientIp(null), null)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

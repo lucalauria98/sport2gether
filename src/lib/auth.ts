@@ -41,19 +41,57 @@ export function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase()
 }
 
+export const LIMIT_PER_EMAIL = 3
+export const LIMIT_EMAIL_WINDOW_MIN = 30
+export const LIMIT_PER_IP = 10
+export const LIMIT_IP_WINDOW_MIN = 60
+
+/** Erster Eintrag aus x-forwarded-for, sonst null. */
+export function clientIp(forwardedFor: string | null | undefined): string | null {
+  const first = forwardedFor?.split(',')[0]?.trim()
+  return first ? first : null
+}
+
+/** Hat diese Adresse oder IP ihr Kontingent an Anmeldelinks ausgeschoepft? */
+export async function isRateLimited(email: string, ip: string | null): Promise<boolean> {
+  const byEmail = await queryOne<{ n: string }>(
+    `select count(*) as n from login_token
+     where email = $1 and created_at > now() - make_interval(mins => $2::int)`,
+    [email, LIMIT_EMAIL_WINDOW_MIN],
+  )
+  if (Number(byEmail?.n ?? 0) >= LIMIT_PER_EMAIL) return true
+  if (!ip) return false
+  const byIp = await queryOne<{ n: string }>(
+    `select count(*) as n from login_token
+     where ip = $1 and created_at > now() - make_interval(mins => $2::int)`,
+    [ip, LIMIT_IP_WINDOW_MIN],
+  )
+  return Number(byIp?.n ?? 0) >= LIMIT_PER_IP
+}
+
 /**
  * Erzeugt einen Anmeldelink und legt ihn in den Postausgang.
- * Gibt den Link zurueck, damit die Entwicklungsumgebung ihn anzeigen kann.
+ * Gibt den Link zurueck, damit die Entwicklungsumgebung ihn anzeigen kann,
+ * oder null, wenn die Begrenzung greift.
  */
-export async function requestMagicLink(rawEmail: string): Promise<string> {
+export async function requestMagicLink(
+  rawEmail: string,
+  ip: string | null = null,
+): Promise<string | null> {
   const email = normalizeEmail(rawEmail)
+
+  // Begrenzung ueber die Datenbank, nicht ueber Prozessspeicher: Serverless
+  // startet viele Instanzen. Unabhaengig davon, ob es ein Konto gibt.
+  if (await isRateLimited(email, ip)) return null
+
   const t = token()
   const expires = new Date(Date.now() + TOKEN_TTL_MIN * 60_000)
 
-  await exec('insert into login_token (token, email, expires_at) values ($1, $2, $3)', [
+  await exec('insert into login_token (token, email, expires_at, ip) values ($1, $2, $3, $4)', [
     t,
     email,
     expires,
+    ip,
   ])
 
   // Aufraeumen nach der Antwort; after() haelt die Funktion auf Serverless
@@ -143,9 +181,12 @@ export async function signOut(): Promise<void> {
   jar.delete(SESSION_COOKIE)
 }
 
-/** Aufraeumen abgelaufener Tokens und Sitzungen. */
+/**
+ * Aufraeumen abgelaufener Tokens und Sitzungen. Tokens bleiben eine Stunde
+ * laenger, weil die Zaehlung fuer die Begrenzung sie braucht.
+ */
 export async function purgeExpired(): Promise<void> {
-  await query('delete from login_token where expires_at < now()')
+  await query("delete from login_token where expires_at < now() - interval '1 hour'")
   await query('delete from user_session where expires_at < now()')
 }
 

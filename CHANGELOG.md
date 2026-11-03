@@ -7,6 +7,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Anmeldelinks sind begrenzt**: höchstens 3 pro E-Mail-Adresse in 30 Minuten
+  und 10 pro IP-Adresse in einer Stunde. Wer das überschreitet, sieht die
+  Meldung „Bitte warte ein paar Minuten“, unabhängig davon, ob es ein Konto
+  gibt. Gezählt wird in der Datenbank, nicht im Speicher einer Instanz.
 - **Abgelaufene Anmeldelinks und Sitzungen werden aufgeräumt**, nebenbei beim
   Anfordern eines Anmeldelinks, höchstens einmal pro Stunde und ohne
   anbieterspezifischen Zeitplaner. Ein Fehler dabei bricht die Anmeldung nicht ab.

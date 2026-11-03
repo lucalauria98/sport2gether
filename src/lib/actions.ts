@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { exec, queryOne } from './db'
-import { currentUser, requestMagicLink, signOut } from './auth'
+import { headers } from 'next/headers'
+import { clientIp, currentUser, requestMagicLink, signOut } from './auth'
 import { mailConfigured } from './mail'
 import { isActivityKey, isFeatureKey } from './activities'
 import {
@@ -59,7 +60,12 @@ export async function requestLoginAction(
     return fail('Das sieht nicht nach einer E-Mail-Adresse aus.')
   }
 
-  const link = await requestMagicLink(email)
+  const ip = clientIp((await headers()).get('x-forwarded-for'))
+  const link = await requestMagicLink(email, ip)
+  if (!link) {
+    // Gleiche Meldung fuer alle Adressen, verraet nichts ueber Konten
+    return fail('Bitte warte ein paar Minuten, bevor du einen neuen Anmeldelink anforderst.')
+  }
 
   // Ohne Versanddienst kaeme niemand hinein. In der Entwicklung zeigen wir den
   // Link deshalb direkt an. In Produktion ohne SMTP waere das ein Loch, denn
