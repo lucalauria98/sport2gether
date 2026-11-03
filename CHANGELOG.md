@@ -7,6 +7,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Abgelaufene Anmeldelinks und Sitzungen werden aufgeräumt**, nebenbei beim
+  Anfordern eines Anmeldelinks, höchstens einmal pro Stunde und ohne
+  anbieterspezifischen Zeitplaner. Ein Fehler dabei bricht die Anmeldung nicht ab.
 - **Der Name steht nur noch an einer Stelle**, in `src/lib/brand.ts`. Vorher
   war er über zehn Dateien verteilt. Eine Umbenennung ist jetzt eine Zeile,
   geprüft durch einen Testlauf mit einem anderen Namen. `sport2gether` ist

@@ -346,6 +346,18 @@ check(
   12,
 )
 
+// --- Aufraeumen abgelaufener Anmeldedaten ------------------------------------
+
+const authMod = await import('../src/lib/auth.ts')
+const purgeUser = await makeUser('Purge')
+await exec(`insert into login_token (token, email, expires_at) values ('alt', 'a@b.de', now() - interval '1 day'), ('neu', 'a@b.de', now() + interval '1 day')`)
+await exec(`insert into user_session (id, user_id, expires_at) values ('salt', $1, now() - interval '1 day'), ('sneu', $1, now() + interval '1 day')`, [purgeUser])
+check('Aufraeumen laeuft beim ersten Aufruf', await authMod.maybePurgeExpired(1_000_000_000_000), true)
+check('Abgelaufene Tokens weg, gueltige bleiben', (await query<{ token: string }>('select token from login_token')).map((r) => r.token), ['neu'])
+check('Abgelaufene Sitzungen weg, gueltige bleiben', (await query<{ id: string }>('select id from user_session')).map((r) => r.id), ['sneu'])
+check('Innerhalb einer Stunde kein zweites Aufraeumen', await authMod.maybePurgeExpired(1_000_000_000_000 + 59 * 60_000), false)
+check('Nach einer Stunde wieder', await authMod.maybePurgeExpired(1_000_000_000_000 + 61 * 60_000), true)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()
