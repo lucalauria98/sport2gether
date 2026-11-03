@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
+import { after } from 'next/server'
 import { query, queryOne, exec } from './db'
 import { send } from './mail'
 import { APP_NAME } from './brand'
@@ -55,10 +56,11 @@ export async function requestMagicLink(rawEmail: string): Promise<string> {
     expires,
   ])
 
-  // Aufraeumen nebenbei, ohne auf das Ergebnis zu warten
-  void maybePurgeExpired()
+  // Aufraeumen nach der Antwort; after() haelt die Funktion auf Serverless
+  // am Leben, bis die Arbeit fertig ist
+  after(() => maybePurgeExpired())
 
-  const base =process.env.APP_URL ?? 'http://localhost:3000'
+  const base = process.env.APP_URL ?? 'http://localhost:3000'
   const link = `${base}/anmelden/${t}`
 
   await send(
