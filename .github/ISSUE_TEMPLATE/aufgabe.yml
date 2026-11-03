@@ -1,0 +1,37 @@
+name: Aufgabe
+description: Eine Funktion oder Änderung, die gebaut werden soll. So geschrieben, dass Claude sie allein umsetzen kann.
+labels: ["aufgabe"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Je genauer die Fertig-Kriterien, desto besser das Ergebnis.
+        Soll Claude die Aufgabe umsetzen, danach das Label **claude** anhängen.
+  - type: textarea
+    id: ziel
+    attributes:
+      label: Ziel
+      description: Was soll ein Nutzer danach können, das er heute nicht kann? Ein bis drei Sätze.
+    validations:
+      required: true
+  - type: textarea
+    id: fertig
+    attributes:
+      label: Fertig, wenn
+      description: Prüfbare Punkte. Jeder Punkt muss mit Ja oder Nein beantwortbar sein.
+      placeholder: |
+        - [ ] ...
+        - [ ] Selbsttest deckt ... ab
+        - [ ] CHANGELOG.md ergänzt
+    validations:
+      required: true
+  - type: textarea
+    id: nicht
+    attributes:
+      label: Bewusst nicht
+      description: Was gehört ausdrücklich nicht dazu? Verhindert, dass zu viel gebaut wird.
+  - type: textarea
+    id: bezug
+    attributes:
+      label: Bezug und Hinweise
+      description: Abschnitt in KONZEPT.md oder ROADMAP.md, betroffene Dateien, offene Fragen.

@@ -1,0 +1,25 @@
+# Prueft jeden Push und jeden Pull Request, auch die von Claude.
+# Ein Pull Request wird nur gemergt, wenn das hier gruen ist.
+name: Prüfung
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run selftest
+      - run: npm run build

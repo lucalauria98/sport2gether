@@ -1,0 +1,32 @@
+name: Fehler
+description: Etwas funktioniert nicht so, wie es soll.
+labels: ["fehler"]
+body:
+  - type: textarea
+    id: schritte
+    attributes:
+      label: So passiert es
+      description: Schritt für Schritt, so dass es jemand anderes nachstellen kann.
+      placeholder: |
+        1. Seite ... öffnen
+        2. Auf ... tippen
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Erwartet
+    validations:
+      required: true
+  - type: textarea
+    id: tatsaechlich
+    attributes:
+      label: Tatsächlich
+      description: Was passiert stattdessen? Fehlermeldung, Bildschirmfoto.
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät und Browser
+      placeholder: z. B. iPhone, Safari
