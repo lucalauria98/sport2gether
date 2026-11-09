@@ -388,6 +388,35 @@ check('Leer bleibt gesperrt', idx.indexingAllowed(''), false)
 check('Anderer Wert bleibt gesperrt', idx.indexingAllowed('yes'), false)
 check('ALLOW_INDEXING=true erlaubt', idx.indexingAllowed('true'), true)
 
+// --- Rate-Limits (KONZEPT.md E3) -------------------------------------------
+
+const lim = await import('../src/lib/limits.ts')
+const spammer = { id: await makeUser('Spammer'), is_admin: false }
+const boss = { id: await makeUser('Boss'), is_admin: true }
+const insPlace = (uid: string) =>
+  exec(
+    `insert into place (name, lat, lon, source, features, created_by)
+     values ('Spam', 51.1, 7.0, 'user', '{fussball}', $1)`,
+    [uid],
+  )
+
+for (let i = 0; i < lim.LIMITS.place.max - 1; i++) await insPlace(spammer.id)
+check('Vier Orte: noch frei', await lim.checkLimit(spammer, 'place'), null)
+await insPlace(spammer.id)
+check(
+  'Fuenf Orte am Tag: Grenze erreicht',
+  (await lim.checkLimit(spammer, 'place')) === lim.limitMessage('place'),
+  true,
+)
+check('Andere Art bleibt frei', await lim.checkLimit(spammer, 'event'), null)
+check('Anderes Konto bleibt frei', await lim.checkLimit({ id: anna, is_admin: false }, 'place'), null)
+for (let i = 0; i < lim.LIMITS.place.max; i++) await insPlace(boss.id)
+check('Admin ist ausgenommen', await lim.checkLimit(boss, 'place'), null)
+await exec(`update place set created_at = now() - interval '25 hours' where created_by = $1`, [
+  spammer.id,
+])
+check('Orte von gestern zaehlen nicht mehr', await lim.checkLimit(spammer, 'place'), null)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

@@ -8,6 +8,7 @@ import { headers } from 'next/headers'
 import { clientIp, currentUser, requestMagicLink, signOut } from './auth'
 import { mailConfigured } from './mail'
 import { isActivityKey, isFeatureKey } from './activities'
+import { checkLimit } from './limits'
 import {
   cancelEvent,
   getEvent,
@@ -173,6 +174,9 @@ export async function createPlaceAction(
   if (features.length === 0) {
     return fail('Wähle mindestens eine Ausstattung aus, damit man den Ort findet.')
   }
+
+  const placeLimit = await checkLimit(user, 'place')
+  if (placeLimit) return fail(placeLimit)
 
   const row = await queryOne<{ id: string }>(
     `insert into place (name, lat, lon, source, features, description, created_by)
@@ -398,6 +402,9 @@ export async function createEventAction(
     }
   }
 
+  const eventLimit = await checkLimit(user, 'event')
+  if (eventLimit) return fail(eventLimit, { values })
+
   const row = await queryOne<{ id: string }>(
     `insert into event
        (place_id, creator_id, activity, title, description, starts_at, duration_min,
@@ -472,13 +479,19 @@ export async function cancelEventAction(form: FormData): Promise<void> {
 // Kommentare (KONZEPT.md E11)
 // ---------------------------------------------------------------------------
 
-export async function commentAction(form: FormData): Promise<void> {
+export async function commentAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
   const user = await currentUser()
-  if (!user) return
+  if (!user) return fail('Dafür musst du angemeldet sein.')
 
   const eventId = String(form.get('event_id') ?? '')
   const body = String(form.get('body') ?? '').trim().slice(0, 2000)
-  if (body.length === 0) return
+  if (body.length === 0) return fail('Bitte schreib etwas.')
+
+  const limit = await checkLimit(user, 'comment')
+  if (limit) return fail(limit)
 
   await exec('insert into comment (event_id, user_id, body) values ($1, $2, $3)', [
     eventId,
@@ -486,6 +499,7 @@ export async function commentAction(form: FormData): Promise<void> {
     body,
   ])
   revalidatePath(`/events/${eventId}`)
+  return { ok: true }
 }
 
 export async function deleteCommentAction(form: FormData): Promise<void> {
@@ -509,19 +523,31 @@ export async function deleteCommentAction(form: FormData): Promise<void> {
 // Melden (KONZEPT.md E11: Pflicht, nicht optional)
 // ---------------------------------------------------------------------------
 
-export async function reportAction(form: FormData): Promise<void> {
+export async function reportAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
   const user = await currentUser()
 
   const targetType = String(form.get('target_type') ?? '')
   const targetId = String(form.get('target_id') ?? '')
   const reason = String(form.get('reason') ?? '').trim().slice(0, 1000)
 
-  if (!['place', 'event', 'comment', 'user'].includes(targetType)) return
-  if (reason.length === 0) return
+  if (!['place', 'event', 'comment', 'user'].includes(targetType)) {
+    return fail('Das lässt sich nicht melden.')
+  }
+  if (reason.length === 0) return fail('Bitte schreib kurz, was nicht stimmt.')
+
+  // Ohne Konto gibt es nichts, woran man zaehlen koennte.
+  if (user) {
+    const limit = await checkLimit(user, 'report')
+    if (limit) return fail(limit)
+  }
 
   await exec(
     `insert into report (target_type, target_id, reporter_id, reason)
      values ($1, $2, $3, $4)`,
     [targetType, targetId, user?.id ?? null, reason],
   )
+  return { ok: true, notice: 'Danke, die Meldung ist angekommen.' }
 }

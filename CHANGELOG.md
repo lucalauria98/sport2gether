@@ -7,6 +7,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Grenzen gegen Spam pro Konto**: höchstens 5 neue Orte pro Tag, 10 Termine
+  pro Tag, 30 Kommentare pro Stunde und 20 Meldungen pro Tag. Wer die Grenze
+  erreicht, sieht eine verständliche Meldung statt eines stillen Fehlers.
+  Admins sind ausgenommen. Die Zahlen stehen an einer Stelle in
+  `src/lib/limits.ts`. Kommentar- und Meldeformulare zeigen jetzt auch
+  Fehler und Bestätigung an.
 - **Gesundheitsprüfung unter `/api/health`**: Ein Überwachungsdienst kann
   abfragen, ob App und Datenbank laufen. Antwort 200, wenn eine einfache
   Datenbankabfrage klappt, sonst 503, jeweils ohne interne Details. Der Pfad

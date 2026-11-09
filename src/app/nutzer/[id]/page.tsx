@@ -7,6 +7,7 @@ import { query, queryOne } from '@/lib/db'
 import type { EventWithPlace } from '@/lib/events'
 import { followCounts, isFollowing } from '@/lib/follows'
 import { ACTIVITIES } from '@/lib/activities'
+import ActionForm from '@/components/ActionForm'
 import { followUserAction, unfollowUserAction, reportAction } from '@/lib/actions'
 
 export const dynamic = 'force-dynamic'
@@ -170,7 +171,7 @@ export default async function PublicProfilePage({ params }: Props) {
         <Card className="text-sm">
           <details>
             <summary className="cursor-pointer text-muted">Dieses Profil melden</summary>
-            <form action={reportAction} className="mt-3 space-y-2">
+            <ActionForm action={reportAction} className="mt-3 space-y-2">
               <input type="hidden" name="target_type" value="user" />
               <input type="hidden" name="target_id" value={u.id} />
               <textarea
@@ -186,7 +187,7 @@ export default async function PublicProfilePage({ params }: Props) {
               >
                 Melden
               </button>
-            </form>
+            </ActionForm>
           </details>
         </Card>
       )}

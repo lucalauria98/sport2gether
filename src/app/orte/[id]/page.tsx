@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import ActionForm from '@/components/ActionForm'
 import PlaceMap from '@/components/PlaceMap'
 import PlaceFeaturesEditor from '@/components/PlaceFeaturesEditor'
 import { Card, EventCard, Empty, FeatureBadges, Heading } from '@/components/ui'
@@ -331,7 +332,7 @@ export default async function PlacePage({ params, searchParams }: Props) {
           <Card className="text-sm">
             <details>
               <summary className="cursor-pointer text-muted">Diesen Ort melden</summary>
-              <form action={reportAction} className="mt-3 space-y-2">
+              <ActionForm action={reportAction} className="mt-3 space-y-2">
                 <input type="hidden" name="target_type" value="place" />
                 <input type="hidden" name="target_id" value={place.id} />
                 <textarea
@@ -347,7 +348,7 @@ export default async function PlacePage({ params, searchParams }: Props) {
                 >
                   Melden
                 </button>
-              </form>
+              </ActionForm>
             </details>
           </Card>
         </aside>
