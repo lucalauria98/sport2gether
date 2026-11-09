@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import ActionForm from '@/components/ActionForm'
 import { Card, Empty, Heading } from '@/components/ui'
 import { formatFull, formatRelative, formatShort } from '@/lib/format'
 import {
@@ -185,7 +186,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
             )}
 
             {user ? (
-              <form action={commentAction} className="mt-4 space-y-2">
+              <ActionForm action={commentAction} className="mt-4 space-y-2">
                 <input type="hidden" name="event_id" value={event.id} />
                 <textarea
                   name="body"
@@ -200,7 +201,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
                 >
                   Absenden
                 </button>
-              </form>
+              </ActionForm>
             ) : (
               <p className="mt-4 text-sm text-muted">
                 <Link href="/anmelden" className="underline">
@@ -338,7 +339,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
           <Card className="text-sm">
             <details>
               <summary className="cursor-pointer text-muted">Diesen Termin melden</summary>
-              <form action={reportAction} className="mt-3 space-y-2">
+              <ActionForm action={reportAction} className="mt-3 space-y-2">
                 <input type="hidden" name="target_type" value="event" />
                 <input type="hidden" name="target_id" value={event.id} />
                 <textarea
@@ -354,7 +355,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
                 >
                   Melden
                 </button>
-              </form>
+              </ActionForm>
             </details>
           </Card>
         </aside>
