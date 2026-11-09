@@ -1,0 +1,92 @@
+# VORLAGE. Diese Datei muss von Hand nach .github/workflows/sicherung.yml
+# kopiert werden (git mv scripts/sicherung-workflow.yml .github/workflows/sicherung.yml),
+# weil Claude dort nichts ablegen darf.
+#
+# Woechentliche Sicherung der Datenbank mit geprueftem Rueckspielen.
+# Die Arbeit macht scripts/sicherung.sh. Siehe DEPLOY.md, Abschnitt "Sicherung".
+name: Sicherung
+
+on:
+  schedule:
+    - cron: '17 3 * * 1' # montags 03:17 UTC
+  workflow_dispatch:
+
+env:
+  # Postgres-Hauptversion fuer pg_dump und den Wiederherstellungs-Container.
+  # Muss der Version bei Supabase entsprechen oder neuer sein (pg_dump kann
+  # nicht von einem neueren Server sichern). Die Version steht in Supabase unter
+  # Project Settings > Infrastructure. Nach einem Supabase-Upgrade hier anheben.
+  PG_VERSION: '17'
+
+permissions:
+  contents: read
+
+jobs:
+  sichern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Modus bestimmen
+        id: modus
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "modus=test" >> "$GITHUB_OUTPUT"
+            echo "::notice::DATABASE_URL fehlt (Datenbank noch nicht eingerichtet). Der Ablauf wird an einer Testdatenbank durchgespielt."
+          elif [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Das Secret BACKUP_PASSPHRASE fehlt. Ohne Passwort wird keine Sicherung angelegt, denn sie enthaelt E-Mail-Adressen."
+            exit 1
+          else
+            echo "modus=echt" >> "$GITHUB_OUTPUT"
+          fi
+
+      # --- Testlauf: Testdatenbank aufbauen ---
+      - uses: actions/setup-node@v6
+        if: steps.modus.outputs.modus == 'test'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Testdatenbank starten, Schema und Demo-Daten laden
+        if: steps.modus.outputs.modus == 'test'
+        run: |
+          docker run -d --name testquelle -e POSTGRES_PASSWORD=test \
+            -p 127.0.0.1:54320:5432 "postgres:${PG_VERSION}"
+          for i in $(seq 1 60); do
+            docker exec testquelle psql -U postgres -h 127.0.0.1 -Atc 'select 1' >/dev/null 2>&1 && break
+            sleep 2
+          done
+          npm ci
+          export DATABASE_URL=postgresql://postgres:test@127.0.0.1:54320/postgres
+          npm run db:migrate
+          npm run db:seed
+          echo "TEST_DATABASE_URL=$DATABASE_URL" >> "$GITHUB_ENV"
+
+      # --- Sicherung, Verschluesselung, Rueckspielen, Zeilenvergleich ---
+      - name: Sichern und Wiederherstellung pruefen (Testdatenbank)
+        if: steps.modus.outputs.modus == 'test'
+        run: |
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          export BACKUP_PASSPHRASE="$(openssl rand -hex 24)"
+          bash scripts/sicherung.sh
+
+      - name: Sichern und Wiederherstellung pruefen
+        if: steps.modus.outputs.modus == 'echt'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash scripts/sicherung.sh
+
+      # Nur die echte, verschluesselte Sicherung wird abgelegt.
+      - name: Sicherung ablegen
+        if: steps.modus.outputs.modus == 'echt'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sicherung-${{ github.run_id }}
+          path: sicherung.dump.enc
+          retention-days: 90
+          if-no-files-found: error

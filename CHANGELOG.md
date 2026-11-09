@@ -7,6 +7,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Wöchentliche Sicherung mit geprüfter Wiederherstellung**: Jeden Montag und
+  auf Knopfdruck wird die Datenbank gesichert, verschlüsselt (sie enthält
+  E-Mail-Adressen), 90 Tage aufbewahrt und im selben Lauf in einen frischen
+  Postgres zurückgespielt. Weicht die Zeilenzahl einer Tabelle ab, schlägt der
+  Lauf fehl. Solange noch keine Datenbank eingerichtet ist, wird der Ablauf an
+  einer Testdatenbank durchgespielt. Ohne Passwort entsteht nie eine Sicherung.
+  Einrichtung und Wiederherstellung von Hand stehen in DEPLOY.md.
 - **Grenzen gegen Spam pro Konto**: höchstens 5 neue Orte pro Tag, 10 Termine
   pro Tag, 30 Kommentare pro Stunde und 20 Meldungen pro Tag. Wer die Grenze
   erreicht, sieht eine verständliche Meldung statt eines stillen Fehlers.
