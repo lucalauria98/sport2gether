@@ -7,6 +7,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Gesundheitsprüfung unter `/api/health`**: Ein Überwachungsdienst kann
+  abfragen, ob App und Datenbank laufen. Antwort 200, wenn eine einfache
+  Datenbankabfrage klappt, sonst 503, jeweils ohne interne Details. Der Pfad
+  steht nicht in der Sitemap und ist in `robots.txt` ausgeschlossen.
 - **Umbenennen ohne Codeänderung**: Name, farbiger Namensteil, Zusatzzeile und
   Leitsatz kommen aus den Einstellungen (`NEXT_PUBLIC_APP_NAME` usw.), mit den
   bisherigen Werten als Voreinstellung. Ohne eigenes `MAIL_FROM` gilt der Name
