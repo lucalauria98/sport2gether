@@ -1,7 +1,3 @@
-# VORLAGE. Diese Datei muss von Hand nach .github/workflows/sicherung.yml
-# kopiert werden (git mv scripts/sicherung-workflow.yml .github/workflows/sicherung.yml),
-# weil Claude dort nichts ablegen darf.
-#
 # Woechentliche Sicherung der Datenbank mit geprueftem Rueckspielen.
 # Die Arbeit macht scripts/sicherung.sh. Siehe DEPLOY.md, Abschnitt "Sicherung".
 name: Sicherung

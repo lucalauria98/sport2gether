@@ -107,15 +107,20 @@ verschlüsselte Datei liegt 90 Tage als Artifact am Lauf.
 
 **Einrichten (einmalig):**
 
-1. `scripts/sicherung-workflow.yml` nach `.github/workflows/sicherung.yml`
-   verschieben (Claude darf dort nichts anlegen).
-2. In GitHub unter Settings, Secrets and variables, Actions zwei Secrets
-   eintragen: `DATABASE_URL` (Supabase, direkte Verbindung oder Pooler im
-   Session-Modus, nicht der Transaction-Pooler) und `BACKUP_PASSPHRASE`
-   (langes Zufallspasswort, zusätzlich im Passwortmanager ablegen: ohne das
-   Passwort ist jede Sicherung wertlos).
-3. Oben in der Workflow-Datei `PG_VERSION` auf die Postgres-Version bei
-   Supabase setzen oder höher.
+1. In GitHub unter Settings, Secrets and variables, Actions zwei Secrets
+   eintragen: `DATABASE_URL` und `BACKUP_PASSPHRASE`.
+
+   Für `DATABASE_URL` die Adresse des **Poolers im Session-Modus** nehmen
+   (in Supabase unter Connect, "Session pooler", Port 5432). Nicht den
+   Transaction-Pooler (Port 6543), an dem bricht `pg_dump` ab. Und nicht die
+   direkte Verbindung: Die ist bei Supabase meist nur über IPv6 erreichbar,
+   und die Rechner von GitHub Actions können kein IPv6. Das ist also eine
+   andere Adresse als die der App in Vercel.
+
+   `BACKUP_PASSPHRASE` ist ein langes Zufallspasswort. Zusätzlich im
+   Passwortmanager ablegen: Ohne das Passwort ist jede Sicherung wertlos.
+2. Oben in `.github/workflows/sicherung.yml` `PG_VERSION` auf die
+   Postgres-Version bei Supabase setzen oder höher.
 
 **Verhalten:**
 
