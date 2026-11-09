@@ -97,6 +97,57 @@ HTTPS richtet Vercel selbst ein.
 - [ ] `<domain>/robots.txt` und `/sitemap.xml` erreichbar; im Testlauf
       steht in `robots.txt` `Disallow: /`
 
+## Sicherung und Wiederherstellung
+
+Eine GitHub Action sichert die Datenbank jeden Montag und auf Knopfdruck
+(Actions, "Sicherung", "Run workflow"). Sie macht `pg_dump`, verschlüsselt die
+Datei mit AES-256, spielt sie in einen frischen Postgres-Container zurück und
+vergleicht die Zeilen jeder Tabelle. Weicht etwas ab, wird der Lauf rot. Die
+verschlüsselte Datei liegt 90 Tage als Artifact am Lauf.
+
+**Einrichten (einmalig):**
+
+1. In GitHub unter Settings, Secrets and variables, Actions zwei Secrets
+   eintragen: `DATABASE_URL` und `BACKUP_PASSPHRASE`.
+
+   Für `DATABASE_URL` die Adresse des **Poolers im Session-Modus** nehmen
+   (in Supabase unter Connect, "Session pooler", Port 5432). Nicht den
+   Transaction-Pooler (Port 6543), an dem bricht `pg_dump` ab. Und nicht die
+   direkte Verbindung: Die ist bei Supabase meist nur über IPv6 erreichbar,
+   und die Rechner von GitHub Actions können kein IPv6. Das ist also eine
+   andere Adresse als die der App in Vercel.
+
+   `BACKUP_PASSPHRASE` ist ein langes Zufallspasswort. Zusätzlich im
+   Passwortmanager ablegen: Ohne das Passwort ist jede Sicherung wertlos.
+2. Oben in `.github/workflows/sicherung.yml` `PG_VERSION` auf die
+   Postgres-Version bei Supabase setzen oder höher.
+
+**Verhalten:**
+
+- Fehlt `DATABASE_URL`, läuft der Ablauf an einer Testdatenbank (Migration,
+  Demo-Daten, Sicherung, Rückspielen, Vergleich) und bleibt grün.
+- Fehlt nur `BACKUP_PASSPHRASE`, wird der Lauf rot. Eine unverschlüsselte
+  Sicherung entsteht nie.
+
+**Von Hand wiederherstellen:**
+
+```
+# 1. Artifact "sicherung-<Nummer>" vom Lauf herunterladen und entpacken,
+#    ergibt sicherung.dump.enc
+# 2. Entschlüsseln (fragt nach dem Passwort aus BACKUP_PASSPHRASE)
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+  -in sicherung.dump.enc -out sicherung.dump
+# 3. In eine leere Datenbank zurückspielen (pg_restore mindestens in der
+#    Version der Sicherung)
+pg_restore --no-owner --no-privileges --dbname "postgresql://..." sicherung.dump
+# 4. Klartextdatei löschen, sie enthält E-Mail-Adressen
+rm sicherung.dump
+```
+
+Danach `DATABASE_URL` der App auf die neue Datenbank stellen. Die Sicherung
+enthält nur das Schema `public`, Supabase-eigene Bereiche entstehen im neuen
+Projekt von selbst.
+
 ## Go-Live: was am Starttag einzustellen ist
 
 Der Name steht erst am Starttag fest. Umbenennen ist keine Codeänderung:
