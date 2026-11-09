@@ -53,8 +53,10 @@ done
 [ "$ready" = 1 ] || { echo "Container wurde nicht bereit."; exit 1; }
 
 echo "3/5 Entschluesseln und zurueckspielen"
+# --clean --if-exists: Die Sicherung legt das Schema public an, das jede
+# frische Datenbank schon hat. Ohne die beiden bricht pg_restore daran ab.
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in "$FILE" \
-  | pgrun RESTORE_URL 'pg_restore --no-owner --no-privileges --exit-on-error --dbname="$URL"'
+  | pgrun RESTORE_URL 'pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error --dbname="$URL"'
 
 echo "4/5 Tabellen der Quelle lesen"
 TABLES=$(pgrun DATABASE_URL "psql \"\$URL\" -At -c \"select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1\"")

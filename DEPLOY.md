@@ -139,7 +139,8 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
   -in sicherung.dump.enc -out sicherung.dump
 # 3. In eine leere Datenbank zurückspielen (pg_restore mindestens in der
 #    Version der Sicherung)
-pg_restore --no-owner --no-privileges --dbname "postgresql://..." sicherung.dump
+pg_restore --clean --if-exists --no-owner --no-privileges \
+  --dbname "postgresql://..." sicherung.dump
 # 4. Klartextdatei löschen, sie enthält E-Mail-Adressen
 rm sicherung.dump
 ```
