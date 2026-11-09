@@ -5,7 +5,7 @@ Alles darin ist kostenlos, außer der Domain.
 
 ## 1. Domain kaufen
 
-`trovafit.de` bei einem deutschen Registrar, etwa INWX, Hetzner oder netcup.
+`<domain>` (zum Beispiel `<name>.de`) bei einem deutschen Registrar, etwa INWX, Hetzner oder netcup.
 Rund 5 Euro im Jahr.
 
 Worauf zu achten ist:
@@ -17,7 +17,7 @@ Worauf zu achten ist:
   Tagen weg, und dann sind alle QR-Codes tot.
 - **Zugang zur DNS-Verwaltung prüfen.** Du brauchst ihn für Punkt 4. Bei allen
   drei genannten Anbietern ist er dabei.
-- `trovafit.app` gleich mitnehmen, falls du später eine App im Store willst.
+- `<name>.app` gleich mitnehmen, falls du später eine App im Store willst.
 
 ## 2. Konten anlegen
 
@@ -41,7 +41,7 @@ Das kopiert alles und vergleicht danach jede Tabelle. Dauert wenige Minuten.
 
 ## 4. DNS-Einträge für den Mailversand
 
-In Brevo die Domain `trovafit.de` eintragen. Brevo zeigt dann drei Arten von
+In Brevo die Domain `<domain>` eintragen. Brevo zeigt dann drei Arten von
 Einträgen an, die beim Registrar in die DNS-Verwaltung gehören:
 
 - **SPF** als TXT-Eintrag: sagt, wer im Namen der Domain senden darf.
@@ -60,8 +60,12 @@ Grund, warum ein Test scheitert, ohne dass jemand merkt warum.
 DATABASE_URL=postgresql://...   (Pooler-Adresse aus Supabase)
 DATABASE_POOL_MAX=3             (klein halten, Serverless öffnet viele Pools)
 SMTP_URL=smtp://...             (aus Brevo)
-MAIL_FROM=trovafit <noreply@trovafit.de>
-APP_URL=https://trovafit.de
+NEXT_PUBLIC_APP_NAME=<name>         (leer = Voreinstellung aus src/lib/brand.ts)
+NEXT_PUBLIC_APP_NAME_ACCENT=<teil>  (farbiger Teil im Logo, muss im Namen vorkommen; leer = einfarbig)
+NEXT_PUBLIC_APP_TAGLINE=<satz>      (optional, steht hinter dem Namen im Seitentitel)
+NEXT_PUBLIC_APP_CLAIM=<satz>        (optional, der Leitsatz der App)
+MAIL_FROM=<name> <noreply@<domain>> (optional, ohne Angabe gilt der Name)
+APP_URL=https://<domain>
 NEXT_PUBLIC_MAP_STYLE=https://tiles.openfreemap.org/styles/liberty
 NEXT_PUBLIC_MAP_CENTER_LNG=7.0075
 NEXT_PUBLIC_MAP_CENTER_LAT=51.1660
@@ -73,6 +77,10 @@ ALLOW_INDEXING=                 (leer lassen im Testlauf, erst zum öffentlichen
 `robots.txt` alles, die Sitemap ist leer und jede Seite trägt `noindex`. Erst
 wenn Impressum, Datenschutzerklärung und Nutzungsbedingungen stehen, auf `true`
 setzen und neu ausliefern.
+
+**Achtung:** Variablen mit `NEXT_PUBLIC_` werden beim Build eingesetzt. Eine
+Änderung in Vercel wirkt erst nach einem **neuen Deploy** (Deployments,
+"Redeploy").
 
 ## 6. Domain mit Vercel verbinden
 
@@ -86,8 +94,27 @@ HTTPS richtet Vercel selbst ein.
 - [ ] Karte lädt und zeigt Orte
 - [ ] Termin anlegen, zusagen, absagen
 - [ ] Auf dem Handy öffnen, nicht nur am Rechner
-- [ ] `trovafit.de/robots.txt` und `/sitemap.xml` erreichbar; im Testlauf
+- [ ] `<domain>/robots.txt` und `/sitemap.xml` erreichbar; im Testlauf
       steht in `robots.txt` `Disallow: /`
+
+## Go-Live: was am Starttag einzustellen ist
+
+Der Name steht erst am Starttag fest. Umbenennen ist keine Codeänderung:
+
+1. **Domain** kaufen und mit Vercel verbinden (Punkt 1 und 6).
+2. **DNS-Einträge** (SPF, DKIM, DMARC) für die Domain beim Versanddienst
+   eintragen und prüfen (Punkt 4).
+3. In Vercel setzen: `NEXT_PUBLIC_APP_NAME`, bei Bedarf
+   `NEXT_PUBLIC_APP_NAME_ACCENT`, `NEXT_PUBLIC_APP_TAGLINE` und
+   `NEXT_PUBLIC_APP_CLAIM`.
+4. `APP_URL` auf `https://<domain>`.
+5. `MAIL_FROM` auf `<name> <noreply@<domain>>`.
+6. `ALLOW_INDEXING=true`, erst wenn Impressum, Datenschutzerklärung und
+   Nutzungsbedingungen stehen.
+7. **Neu deployen.** Ohne neuen Build bleibt der alte Name stehen.
+8. Prüfen: Anmeldemail kommt mit neuem Namen und Absender an, Seitentitel und
+   Logo zeigen den neuen Namen, `robots.txt` und `sitemap.xml` nennen die neue
+   Domain.
 
 ## Was noch fehlt, bevor es öffentlich wird
 

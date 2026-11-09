@@ -7,6 +7,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Umbenennen ohne Codeänderung**: Name, farbiger Namensteil, Zusatzzeile und
+  Leitsatz kommen aus den Einstellungen (`NEXT_PUBLIC_APP_NAME` usw.), mit den
+  bisherigen Werten als Voreinstellung. Ohne eigenes `MAIL_FROM` gilt der Name
+  als Absender. Nach einer Änderung in Vercel ist ein neuer Deploy nötig.
+  DEPLOY.md hat dafür einen Abschnitt „Go-Live“ mit allem, was am Starttag
+  einzustellen ist.
 - **Suchmaschinen bleiben draußen, bis die App öffentlich startet**: Ohne
   `ALLOW_INDEXING=true` verbietet `robots.txt` alles, die Sitemap ist leer und
   jede Seite trägt `noindex`. Mit der Variable gilt das bisherige Verhalten.
