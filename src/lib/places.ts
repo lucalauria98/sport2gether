@@ -21,6 +21,8 @@ export type Place = {
   access_level: string
   import_area: string | null
   is_paid: boolean
+  /** Frei gewaehlter Treffpunkt (E20), kein Sportplatz */
+  is_meetpoint: boolean
   operator_url: string | null
   created_by: string | null
   hidden_at: Date | null
@@ -148,9 +150,11 @@ export async function placesInBBox(
   limit = 2000,
   /** Leer heisst: alle Zugangsarten. Sonst nur diese. */
   access: string[] = [],
+  /** Treffpunkte (E20) nur, wenn es um Orte mit Terminen geht */
+  includeMeetpoints = false,
 ): Promise<PlacePin[]> {
   const params: unknown[] = [south, north, west, east]
-  let filter = ''
+  let filter = includeMeetpoints ? '' : ' and not p.is_meetpoint'
   if (features.length > 0) {
     params.push(features)
     filter += ` and p.features && $${params.length}::text[]`
@@ -202,7 +206,7 @@ export async function searchPlaces(term: string, limit = 25): Promise<PlacePin[]
   return query<PlacePin>(
     `select p.id, p.name, p.lat, p.lon, p.features, p.feature_counts, p.access_level, p.is_paid, 0 as upcoming
        from place p
-      where p.hidden_at is null and p.name ilike $1
+      where p.hidden_at is null and not p.is_meetpoint and p.name ilike $1
       order by p.name
       limit $2`,
     [`%${term}%`, limit],
@@ -211,7 +215,7 @@ export async function searchPlaces(term: string, limit = 25): Promise<PlacePin[]
 
 export async function countPlaces(): Promise<number> {
   const row = await queryOne<{ n: number }>(
-    'select count(*)::int as n from place where hidden_at is null',
+    'select count(*)::int as n from place where hidden_at is null and not is_meetpoint',
   )
   return row?.n ?? 0
 }

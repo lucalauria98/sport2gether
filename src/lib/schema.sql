@@ -154,6 +154,12 @@ alter table place_member add column if not exists lon double precision;
 -- Leer bei Einzelobjekten und Nutzer-Orten.
 alter table place add column if not exists outline jsonb;
 
+-- Treffpunkt (KONZEPT.md E20): ein frei gewaehlter Punkt fuer einen Termin,
+-- etwa eine Wiese oder jemandes Wohnung. Kein Sportplatz: erscheint nicht auf
+-- der Karte aller Orte, nicht in der Suche und nicht in der Sitemap, nur ueber
+-- seine Termine.
+alter table place add column if not exists is_meetpoint boolean not null default false;
+
 -- Hat ein Mensch die Ausstattung korrigiert, laesst der Import sie in Ruhe.
 -- Sonst kaeme der falsche zweite Fussballplatz beim naechsten Lauf zurueck.
 alter table place add column if not exists features_edited boolean not null default false;
@@ -301,6 +307,8 @@ create table if not exists series (
   created_at        timestamptz not null default now()
 );
 create index if not exists series_status_idx on series(status);
+-- Serien "nur mit Link" erzeugen auch nur solche Termine
+alter table series add column if not exists visibility text not null default 'public';
 
 alter table event add column if not exists series_id uuid references series(id) on delete set null;
 alter table event add column if not exists series_index integer;
@@ -373,3 +381,17 @@ create table if not exists outbox (
   created_at  timestamptz not null default now()
 );
 alter table outbox add column if not exists actor_id uuid references app_user(id) on delete cascade;
+
+-- ---------------------------------------------------------------------------
+-- Ideen und Feedback aus der App. Wird gesammelt und in Schueben ausgewertet
+-- (npm run feedback), nicht einzeln beantwortet.
+-- ---------------------------------------------------------------------------
+create table if not exists feedback (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid references app_user(id) on delete set null,
+  text         text not null,
+  app_version  text,
+  handled_at   timestamptz,
+  created_at   timestamptz not null default now()
+);
+create index if not exists feedback_open_idx on feedback(handled_at, created_at);

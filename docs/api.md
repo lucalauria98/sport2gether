@@ -200,6 +200,10 @@ der eigene Stand und die Teilnehmenden dazu.
 - `can_edit` ist wahr für die Person, die den Termin angelegt hat.
 - `participants` stehen in der Reihenfolge: erst Zusagen, dann Warteliste, je
   nach Zeitpunkt.
+- `place.meetpoint` ist wahr bei einem frei gewählten Treffpunkt (E20), der
+  hat keine Ortsseite mit Ausstattung.
+- `visibility` ist `public` oder `link`. `share_path` ist der Pfad auf der
+  Webseite zum Einladen: `/events/<id>`, bei „nur mit Link“ `/e/<geheim>`.
 - `series` ist `null` oder die Serie, zu der der Termin gehört (E13):
   `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Dienstag um 18:00" }`.
   `status` ist `active`, `paused` (Selbstpause nach zwei Terminen ohne
@@ -361,7 +365,15 @@ Angemeldet. Dieselben Regeln wie das Formular der Webseite.
   `starts_at` (nicht in der Vergangenheit). `duration_min` 15 bis 600, ohne
   Angabe 90. `max_participants` und `min_participants` 2 bis 200 oder `null`,
   die Wunschzahl nicht über der Höchstzahl.
-- Termine sind immer öffentlich. „Nur mit Link“ gibt es nur auf der Webseite.
+- Statt `place_id` geht ein frei gewählter Treffpunkt (E20):
+  `"meetpoint": { "label": "Wiese am Weiher", "lat": 51.1712, "lon": 7.0123 }`.
+  Name 2 bis 80 Zeichen, der Punkt wird nicht gerundet. Daraus entsteht ein Ort,
+  der nur über seine Termine erscheint, nicht auf der Karte aller Orte und
+  nicht in der Suche. Scheitert der Termin, verschwindet er wieder. Fehler am
+  Treffpunkt: 400 mit `field: "meetpoint"`.
+- `visibility`: `"public"` (Standard) oder `"link"`. Termine nur mit Link stehen
+  auf keiner Karte und in keiner Liste, wer den Link (`share_path`) hat, sieht
+  und sagt zu (E6).
 - `repeat` (freiwillig): `"weekly"` oder `"biweekly"` macht den Termin zum ersten
   einer Serie (E13). Es stehen dann immer die nächsten zwei Termine fest, jeder
   mit eigener Zusagenliste, wer die Serie angelegt hat, ist bei jedem dabei.
@@ -421,6 +433,13 @@ wieder, die nächsten zwei Termine entstehen sofort. Nicht pausiert: 400.
 Fehlende Aktivität vorschlagen, auch ohne Anmeldung: `{ "text": "Kubb" }`. Die
 Liste bleibt fest und wird von Hand ergänzt (E4). Antwort 201 `{ "ok": true }`,
 ohne Text 400.
+
+## `POST /api/v1/feedback`
+
+Ideen und Feedback aus der App, auch ohne Anmeldung:
+`{ "text": "Dunkelmodus wäre schön", "app_version": "0.1.0 (1)" }`. Text 3 bis
+4000 Zeichen, angemeldet höchstens 10 am Tag (429). Antwort 201 `{ "ok": true }`.
+Ausgewertet wird gesammelt mit `npm run feedback`, nicht einzeln beantwortet.
 
 ## `POST /api/v1/reports`
 

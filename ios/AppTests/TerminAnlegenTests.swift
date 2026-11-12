@@ -136,4 +136,35 @@ struct TerminAnlegenTests {
         #expect(model.activityChoice == "Fußball")
         #expect(model.others.map(\.label) == ["Yoga"])
     }
+
+    @Test func treffpunktStattPlatz() throws {
+        let meet = Meetpoint(label: "Bei Ana", lat: 51.1712, lon: 7.0123)
+        let model = EventFormModel(mode: .createAt(meet))
+        model.activityChoice = "Fußball"
+        model.linkOnly = true
+        #expect(model.placeName == "Bei Ana")
+        #expect(model.placeID.isEmpty)
+        let json = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
+        #expect(json["place_id"] == nil)
+        #expect((json["meetpoint"] as? [String: Any])?["label"] as? String == "Bei Ana")
+        #expect(json["visibility"] as? String == "link")
+    }
+
+    @Test func oeffentlichAmPlatz() throws {
+        let model = EventFormModel(mode: .create(placeID: "p1", placeName: "Bolz"))
+        model.activityChoice = "Fußball"
+        let json = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
+        #expect(json["meetpoint"] == nil)
+        #expect(json["visibility"] as? String == "public")
+        #expect(json["place_id"] as? String == "p1")
+    }
+
+    @Test func einladenUeberDieWebseite() throws {
+        var event = try APIClient.decoder.decode(EventDetail.self, from: Data(AnmeldenUndZusagenTests.eventJSON.utf8))
+        event.sharePath = "/e/abc123"
+        event.visibility = "link"
+        #expect(event.isLinkOnly)
+        #expect(event.shareURL?.path == "/e/abc123")
+        #expect(event.inviteText.hasPrefix("Kommst du mit? Kick"))
+    }
 }

@@ -151,6 +151,64 @@ final class AblaufTests: XCTestCase {
         deleteAccount()
     }
 
+    /// Treffpunkt abseits der Sportplaetze (E20): Sportplaetze ausblenden, auf
+    /// die Karte tippen, benennen, nur mit Link anlegen, einladen. Dann eine
+    /// Idee schicken.
+    func testTreffpunktNurMitLinkUndFeedback() {
+        start()
+        app.tabBars.buttons["Neu"].tap()
+        XCTAssertTrue(element("create.hint").waitForExistence(timeout: 5))
+
+        // Adresssuche bietet einen Treffpunkt an
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("Teststraße")
+        XCTAssertTrue(app.buttons["search.address"].firstMatch.waitForExistence(timeout: 10), "Keine Adresse angeboten")
+        app.buttons["Schließen"].firstMatch.tap()
+
+        // Sportplaetze aus, irgendwo auf die Karte tippen
+        app.buttons["create.togglePlaces"].tap()
+        let map = element("map")
+        XCTAssertTrue(map.waitForExistence(timeout: 5))
+        map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        signIn(name: "Tom Test")
+
+        let label = app.textFields["meetpoint.label"]
+        XCTAssertTrue(label.waitForExistence(timeout: 10), "Treffpunkt benennen kam nicht")
+        XCTAssertTrue(waitForValue(label, "Teststraße 1"), "Adresse nicht vorbelegt")
+        snapshot("t1-treffpunkt")
+        label.tap()
+        label.typeText(XCUIKeyboardKey.delete.rawValue.repeating(20) + "Bei Tom")
+        app.buttons["meetpoint.next"].tap()
+
+        XCTAssertTrue(app.buttons["form.save"].waitForExistence(timeout: 10), "Formular kam nicht")
+        chooseOwnActivity("Spieleabend")
+        app.swipeUp()
+        // Auf den Schalter selbst, die Beschriftung schaltet nicht
+        app.switches["form.linkOnly"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(app.switches["form.linkOnly"].firstMatch.value as? String, "1", "Schalter nicht an")
+        snapshot("t2-formular")
+        app.buttons["form.save"].tap()
+
+        XCTAssertTrue(element("event.linkOnly").waitForExistence(timeout: 10), "Nicht als nur mit Link markiert")
+        XCTAssertTrue(app.staticTexts["Spieleabend"].firstMatch.exists)
+        snapshot("t3-termin")
+        // Einladen: Knopf da und antippbar, das Teilen selbst macht iOS
+        XCTAssertTrue(element("event.share").isHittable, "Kein Einladen-Knopf")
+
+        // Feedback
+        app.tabBars.buttons["Profil"].tap()
+        scrollTo("profile.feedback").tap()
+        let text = app.textFields["feedback.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.typeText("Dunkelmodus wäre schön")
+        app.buttons["feedback.send"].tap()
+        XCTAssertTrue(element("feedback.sent").waitForExistence(timeout: 10), "Feedback nicht angekommen")
+        snapshot("t5-feedback")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        deleteAccount()
+    }
+
     /// Ohne Anmeldung: Karte, Ort, Termin lesen und Rechtstexte finden
     func testLesenOhneAnmeldung() {
         start()
@@ -350,6 +408,15 @@ final class AblaufTests: XCTestCase {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
             if elements.contains(where: { $0.exists }) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        return false
+    }
+
+    private func waitForValue(_ element: XCUIElement, _ value: String, timeout: TimeInterval = 5) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if element.value as? String == value { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         }
         return false

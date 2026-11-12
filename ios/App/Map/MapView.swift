@@ -15,6 +15,12 @@ struct PlacesMap: View {
     /// Nur Orte mit kommenden Terminen in den Gegenden (Karte der Startseite).
     /// Sonst alle Orte, zum Auswaehlen beim Anlegen.
     let onlyWithEvents: Bool
+    /// Sportplaetze zeigen (beim Anlegen abschaltbar)
+    let showPins: Bool
+    /// Tipp auf eine freie Stelle der Karte, etwa fuer einen Treffpunkt
+    let onTapMap: ((CLLocationCoordinate2D) -> Void)?
+    /// Markierung fuer einen gerade gewaehlten Treffpunkt
+    let marker: CLLocationCoordinate2D?
     let onSelect: (PlacePin) -> Void
 
     @Environment(Session.self) private var session
@@ -23,9 +29,15 @@ struct PlacesMap: View {
     @State private var lastRegion: MKCoordinateRegion
 
     init(initialRegion: MKCoordinateRegion = Self.start, areas: [Area] = [],
-         onlyWithEvents: Bool = false, onSelect: @escaping (PlacePin) -> Void) {
+         onlyWithEvents: Bool = false, showPins: Bool = true,
+         marker: CLLocationCoordinate2D? = nil,
+         onTapMap: ((CLLocationCoordinate2D) -> Void)? = nil,
+         onSelect: @escaping (PlacePin) -> Void) {
         self.areas = areas
         self.onlyWithEvents = onlyWithEvents
+        self.showPins = showPins
+        self.marker = marker
+        self.onTapMap = onTapMap
         self.onSelect = onSelect
         _position = State(initialValue: .region(initialRegion))
         _lastRegion = State(initialValue: initialRegion)
@@ -33,6 +45,7 @@ struct PlacesMap: View {
 
     /// Auf der Startseiten-Karte nur Orte mit Terminen im eigenen Umkreis.
     private var visiblePins: [PlacePin] {
+        guard showPins else { return [] }
         guard onlyWithEvents else { return model.pins }
         return model.pins.filter { pin in
             pin.hasEvents && areas.contains { area in
@@ -45,7 +58,12 @@ struct PlacesMap: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
+            MapReader { proxy in
             Map(position: $position) {
+                if let marker {
+                    Marker("Treffpunkt", systemImage: "mappin", coordinate: marker)
+                        .tint(.orange)
+                }
                 // Umkreis der eigenen Gegenden
                 ForEach(areas) { area in
                     MapCircle(center: area.center, radius: CLLocationDistance(area.radiusKm * 1000))
@@ -68,12 +86,18 @@ struct PlacesMap: View {
                     .annotationTitles(pin.hasEvents ? .visible : .hidden)
                 }
             }
+            .onTapGesture { point in
+                guard let onTapMap, let coordinate = proxy.convert(point, from: .local) else { return }
+                onTapMap(coordinate)
+            }
             .onMapCameraChange(frequency: .onEnd) { context in
                 lastRegion = context.region
                 model.eventsOnly = onlyWithEvents
                 model.load(region: context.region)
             }
             .onChange(of: session.changes) { model.load(region: lastRegion) }
+            .accessibilityIdentifier("map")
+            }
 
             VStack(spacing: 8) {
                 StatusBanner(state: model.state, retry: { model.load(region: lastRegion) })

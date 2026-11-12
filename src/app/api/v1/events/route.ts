@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getEvent, upcomingEvents } from '@/lib/events'
-import { createEvent } from '@/lib/event-write'
+import { createEvent, createMeetpoint, deleteUnusedMeetpoint } from '@/lib/event-write'
 import { maybeRefreshSeries } from '@/lib/series'
 import { apiError, eventDetail, eventSummary, readJson, requireApiUser } from '@/lib/api-v1'
 
@@ -30,15 +30,27 @@ export async function POST(request: Request) {
   if (user instanceof NextResponse) return user
 
   const body = await readJson(request)
-  // Termine nur mit Link gibt es in der App nicht (KONZEPT.md 1.1).
-  const raw = { ...body, visibility: 'public' }
+  // "Nur mit Link" (E6): nicht auf der Karte und in keiner Liste, gedacht
+  // etwa fuer Treffen bei jemandem zu Hause
+  const raw = { ...body, visibility: body.visibility === 'link' ? 'link' : 'public' }
   // Wiederholung (E13): weekly, biweekly oder nichts
   const repeat = body.repeat ?? null
   if (repeat !== null && repeat !== 'weekly' && repeat !== 'biweekly') {
     return apiError('Ungültige Wiederholung.', 400, 'repeat')
   }
   const repeatWeeks = repeat === 'weekly' ? 1 : repeat === 'biweekly' ? 2 : 0
-  const result = await createEvent(user, String(body.place_id ?? ''), raw, body.force === true, repeatWeeks)
+  // Statt eines Platzes ein frei gewaehlter Treffpunkt (E20)
+  let placeId = String(body.place_id ?? '')
+  let meetpointId: string | null = null
+  if (!placeId && body.meetpoint) {
+    const mp = await createMeetpoint(user.id, body.meetpoint)
+    if (!mp.ok) return apiError(mp.error, 400, mp.field)
+    placeId = meetpointId = mp.id
+  }
+  // An einem neuen Treffpunkt kann es keine Ueberschneidung geben
+  const force = body.force === true || meetpointId !== null
+  const result = await createEvent(user, placeId, raw, force, repeatWeeks)
+  if (!result.ok && meetpointId) await deleteUnusedMeetpoint(meetpointId)
 
   if (!result.ok) {
     if ('conflicts' in result) {

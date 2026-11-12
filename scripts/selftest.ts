@@ -835,6 +835,49 @@ check('Beendete Serie erzeugt nichts', await se.ensureUpcoming(sid, new Date(Dat
 const info = await se.seriesInfo(sid)
 check('Info fuer die App', [info?.status, info?.interval_weeks, info?.label.startsWith('Jeden ')], ['ended', 1, true])
 
+// --- Treffpunkte, nur mit Link, Feedback (KONZEPT.md E20) -------------------
+
+console.log('\nTreffpunkte')
+
+const mia = await makeUser('Mia')
+const miaU = { id: mia, is_admin: false }
+
+check('Treffpunkt ohne Namen', (await ew.createMeetpoint(mia, { label: 'x', lat: 51.17, lon: 7.01 })).ok, false)
+check('Treffpunkt ohne Ort', (await ew.createMeetpoint(mia, { label: 'Wiese' })).ok, false)
+const mp = await ew.createMeetpoint(mia, { label: 'Wiese am Weiher', lat: 51.1712, lon: 7.0123 })
+check('Treffpunkt angelegt, genauer Punkt bleibt', mp.ok ? (await queryOne<{ lat: number }>('select lat from place where id = $1', [mp.id]))!.lat : null, 51.1712)
+const mpId = mp.ok ? mp.id : ''
+const pl = await import('../src/lib/places.ts')
+const mpEvent = await ew.createEvent(miaU, mpId, { ...base, activity: 'Frisbee', starts_at: new Date(Date.now() + 3 * 86_400_000).toISOString() }, true)
+check('Termin am Treffpunkt', mpEvent.ok, true)
+check('Karte aller Orte: Treffpunkt fehlt', (await pl.placesInBBox(7.0, 51.16, 7.03, 51.18)).some((p) => p.id === mpId), false)
+check('Karte mit Terminen: Treffpunkt da', (await pl.placesInBBox(7.0, 51.16, 7.03, 51.18, [], 2000, [], true)).some((p) => p.id === mpId), true)
+check('Suche findet den Treffpunkt nicht', (await pl.searchPlaces('Weiher')).length, 0)
+check('In deiner Naehe: Termin am Treffpunkt', (await ar.eventsInAreas([h])).some((e) => mpEvent.ok && e.id === mpEvent.id), true)
+const mpDetail = await api.eventDetail((await ev.getEvent(mpEvent.ok ? mpEvent.id : ''))!, null)
+check('API: Treffpunkt gekennzeichnet, Teilen ueber /events', [mpDetail.place.meetpoint, mpDetail.share_path.startsWith('/events/')], [true, true])
+check('Treffpunkt zaehlt nicht als neuer Ort', await lim.checkLimit(miaU, 'place'), null)
+const unused = await ew.createMeetpoint(mia, { label: 'Leer', lat: 51.2, lon: 7.0 })
+await ew.deleteUnusedMeetpoint(unused.ok ? unused.id : '')
+check('Unbenutzter Treffpunkt wird weggeraeumt', await queryOne('select id from place where id = $1', [unused.ok ? unused.id : '']), null)
+await ew.deleteUnusedMeetpoint(mpId)
+check('Benutzter Treffpunkt bleibt', (await queryOne('select id from place where id = $1', [mpId])) !== null, true)
+
+const annasHome = await ew.createMeetpoint(mia, { label: 'Bei Anna', lat: 51.17, lon: 7.01 })
+const privateEv = await ew.createEvent(miaU, annasHome.ok ? annasHome.id : '', { ...base, activity: 'Spieleabend', visibility: 'link', starts_at: new Date(Date.now() + 4 * 86_400_000).toISOString() }, true, 1)
+check('Nur mit Link: nicht in deiner Naehe', (await ar.eventsInAreas([h])).some((e) => privateEv.ok && e.id === privateEv.id), false)
+const privDetail = await api.eventDetail((await ev.getEvent(privateEv.ok ? privateEv.id : ''))!, null)
+check('Nur mit Link: Teilen ueber /e/', privDetail.share_path.startsWith('/e/'), true)
+const privSeries = (await ev.getEvent(privateEv.ok ? privateEv.id : ''))!.series_id
+check('Serie nur mit Link erzeugt nur solche Termine', (await query<{ visibility: string }>('select visibility from event where series_id = $1', [privSeries])).map((r) => r.visibility), ['link', 'link'])
+
+console.log('\nFeedback')
+await exec(`insert into feedback (user_id, text) values ($1, 'Dunkelmodus bitte')`, [mia])
+for (let i = 0; i < 9; i++) await exec(`insert into feedback (user_id, text) values ($1, 'mehr')`, [mia])
+check('Zehn Ideen am Tag: Grenze', (await lim.checkLimit(miaU, 'feedback')) !== null, true)
+const annasExport = await acct.exportUserData(mia)
+check('Ideen stehen im Datenexport', (annasExport?.ideen_und_feedback as unknown[]).length, 10)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

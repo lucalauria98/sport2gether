@@ -27,6 +27,8 @@ export type EventRow = {
 
 export type EventWithPlace = EventRow & {
   place_name: string
+  /** Frei gewaehlter Treffpunkt statt Sportplatz (E20) */
+  place_is_meetpoint?: boolean
   place_lat: number
   place_lon: number
   creator_name: string
@@ -60,6 +62,7 @@ export function newSlug(): string {
 
 const WITH_PLACE = `
   select e.*, p.name as place_name, p.lat as place_lat, p.lon as place_lon,
+         p.is_meetpoint as place_is_meetpoint,
          coalesce(u.display_name, '${DELETED_ACCOUNT}') as creator_name
     from event e
     join place p on p.id = e.place_id

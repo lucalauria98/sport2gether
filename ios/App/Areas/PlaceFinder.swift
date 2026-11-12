@@ -29,6 +29,10 @@ enum PlaceFinderError: LocalizedError {
 protocol PlaceFinder: Sendable {
     func search(_ text: String) async throws -> FoundPlace
     func currentLocation() async throws -> FoundPlace
+    /// Adressen fuer einen Treffpunkt, nahe dem Punkt zuerst
+    func addresses(_ text: String, nearLat: Double, nearLon: Double) async -> [FoundPlace]
+    /// "Friedenstraße 12" fuer einen Punkt auf der Karte
+    func addressName(lat: Double, lon: Double) async -> String?
 }
 
 /// Ueber Apples Dienste auf dem Geraet. Nichts davon geht an unseren Server,
@@ -60,6 +64,28 @@ struct DevicePlaceFinder: PlaceFinder {
             lat: Area.round(coordinate.latitude),
             lon: Area.round(coordinate.longitude)
         )
+    }
+
+    func addresses(_ text: String, nearLat: Double, nearLon: Double) async -> [FoundPlace] {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 3 else { return [] }
+        let region = CLCircularRegion(
+            center: CLLocationCoordinate2D(latitude: nearLat, longitude: nearLon),
+            radius: 30_000, identifier: "gegend")
+        let marks = (try? await CLGeocoder().geocodeAddressString(trimmed, in: region)) ?? []
+        return marks.prefix(3).compactMap { mark in
+            guard let location = mark.location else { return nil }
+            let street = [mark.thoroughfare, mark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
+            let name = [street.isEmpty ? mark.name : street, mark.locality].compactMap { $0 }.joined(separator: ", ")
+            return FoundPlace(name: name, lat: location.coordinate.latitude, lon: location.coordinate.longitude)
+        }
+    }
+
+    func addressName(lat: Double, lon: Double) async -> String? {
+        let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: lat, longitude: lon)).first
+        guard let mark else { return nil }
+        let street = [mark.thoroughfare, mark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
+        return street.isEmpty ? mark.name : street
     }
 
     /// "Solingen-Ohligs" oder "Solingen"
@@ -130,6 +156,12 @@ struct FakePlaceFinder: PlaceFinder {
     func currentLocation() async throws -> FoundPlace {
         FoundPlace(name: "Solingen-Ohligs", lat: 51.17, lon: 7.01)
     }
+
+    func addresses(_ text: String, nearLat: Double, nearLon: Double) async -> [FoundPlace] {
+        text.count >= 3 ? [FoundPlace(name: "Teststraße 1, Solingen", lat: 51.1712, lon: 7.0123)] : []
+    }
+
+    func addressName(lat: Double, lon: Double) async -> String? { "Teststraße 1" }
 }
 
 enum PlaceFinders {

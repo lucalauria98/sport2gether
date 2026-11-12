@@ -431,6 +431,22 @@ grob auf einen Kilometer, und der Punkt wird auf zwei Nachkommastellen
 gerundet, auf dem iPhone wie auf dem Server. Auf dem Server liegt er nur, wenn
 man angemeldet ist und Nachrichten will; schaltet man sie ab, wird er gelöscht.
 
+### E20 — Treffpunkt frei wählen, Einladen per Link
+
+Entschieden am 2026-11-12. Ein Termin braucht keinen Sportplatz: Man tippt
+irgendwo auf die Karte oder sucht eine Adresse und gibt dem Treffpunkt einen
+Namen („Wiese am Weiher“, „Bei Luca“). Ein Treffpunkt ist kein Ort im Sinne von
+E2: Er erscheint nicht auf der Karte aller Orte, nicht in der Suche und nicht in
+der Sitemap, nur über seine Termine. Die Sportplätze lassen sich beim Anlegen
+ausblenden. Termine „nur mit Einladungslink“ (E6) gibt es jetzt auch in der
+App, mit einem Knopf „Einladen“, der den Link teilt.
+
+**Begründung:** Viele Treffen finden nicht an einer Anlage statt, sondern auf
+einer Wiese, an einer Straßenecke oder bei jemandem zu Hause. Wer dafür erst
+einen Sportplatz anlegen müsste, füllt die Karte mit Unsinn (E3) oder legt gar
+nichts an. Für Treffen in einer Wohnung wäre die Adresse auf der öffentlichen
+Karte gefährlich, deshalb weist die App dort auf „nur mit Einladungslink“ hin.
+
 ---
 
 ## 4. Technischer Stack
@@ -817,3 +833,4 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-11-12 | E18: iPhone-App jetzt, gebaut in senkrechten Scheiben. MVP der App in Abschnitt 1.1 eingefroren. |
 | 2026-11-12 | E19: Die App beginnt mit der eigenen Gegend und Umkreis statt mit der Karte. 1.1 um Gegenden und Nachrichten erweitert. |
 | 2026-11-12 | 1.1 erweitert: Serientermine (E13, erster Teil), Ortssuche beim Anlegen, Kalender, Aktivitäten suchen und vorschlagen. |
+| 2026-11-12 | E20: Treffpunkt frei wählen, Termine nur mit Einladungslink in der App. Ideen und Feedback aus der App. |

@@ -5,6 +5,8 @@ struct EventPlace: Decodable, Equatable, Sendable {
     let name: String
     let lat: Double
     let lon: Double
+    /// Frei gewaehlter Treffpunkt statt Sportplatz (E20)
+    var meetpoint: Bool? = nil
 }
 
 struct Participant: Decodable, Equatable, Identifiable, Sendable {
@@ -56,12 +58,16 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let cancelReason: String?
     let ended: Bool
     var series: Series? = nil
+    var visibility: String?
+    /// Pfad auf der Webseite zum Teilen, bei "nur mit Link" geheim
+    var sharePath: String? = nil
     let signedIn: Bool
     let myStatus: String?
     let canEdit: Bool
     let participants: [Participant]
 
     var isCancelled: Bool { status == "cancelled" }
+    var isLinkOnly: Bool { visibility == "link" }
     var endsAt: Date { startsAt.addingTimeInterval(TimeInterval(durationMin * 60)) }
     var isFull: Bool { maxParticipants.map { going >= $0 } ?? false }
     var isGoing: Bool { myStatus == "in" }
@@ -88,6 +94,8 @@ struct EventDetail: Decodable, Equatable, Sendable {
         case signedIn = "signed_in"
         case myStatus = "my_status"
         case canEdit = "can_edit"
+        case visibility
+        case sharePath = "share_path"
     }
 }
 
@@ -182,5 +190,18 @@ final class EventModel {
     private func isGone(_ error: Error) -> Bool {
         if case APIError.server(404, _, _) = error { return true }
         return false
+    }
+}
+
+extension EventDetail {
+    /// Adresse zum Teilen, auf der Webseite. Bei "nur mit Link" die geheime.
+    var shareURL: URL? {
+        guard let sharePath else { return nil }
+        return AppConfig.webPage(String(sharePath.drop { $0 == "/" }))
+    }
+
+    /// Text beim Einladen, etwa fuer WhatsApp
+    var inviteText: String {
+        "Kommst du mit? \(title), \(EventTime.day(startsAt)), \(startsAt.formatted(date: .omitted, time: .shortened)) Uhr, \(place.name)"
     }
 }

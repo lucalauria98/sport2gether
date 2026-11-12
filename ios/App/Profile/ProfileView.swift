@@ -33,6 +33,17 @@ struct ProfileView: View {
                     .accessibilityIdentifier("profile.areas")
                 }
 
+                Section {
+                    NavigationLink {
+                        FeedbackView()
+                    } label: {
+                        Label("Ideen und Feedback", systemImage: "lightbulb")
+                    }
+                    .accessibilityIdentifier("profile.feedback")
+                } footer: {
+                    Text("Was fehlt dir, was nervt? Wir sammeln alles und schauen, was sich wiederholt.")
+                }
+
                 Section("Rechtliches") {
                     Link("Impressum", destination: AppConfig.webPage("impressum"))
                     Link("Datenschutz", destination: AppConfig.webPage("datenschutz"))
@@ -181,6 +192,76 @@ struct NameEditView: View {
         do {
             try await session.rename(name.trimmingCharacters(in: .whitespaces))
             dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Ideen und Feedback schicken. Wird gesammelt und in Schueben ausgewertet,
+/// nicht einzeln beantwortet. Geht auch ohne Anmeldung.
+struct FeedbackView: View {
+    var client: APIClient = .shared
+    @State private var text = ""
+    @State private var busy = false
+    @State private var error: String?
+    @State private var sent = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Form {
+            if sent {
+                Section {
+                    Label("Danke! Ist angekommen.", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .accessibilityIdentifier("feedback.sent")
+                    Text("Wir lesen alles und schauen, was sich wiederholt. Daraus entsteht das nächste Update.")
+                        .foregroundStyle(.secondary)
+                    Button("Noch etwas schreiben") {
+                        text = ""
+                        sent = false
+                        focused = true
+                    }
+                }
+            } else {
+                Section {
+                    TextField("Ich fände gut, wenn …", text: $text, axis: .vertical)
+                        .lineLimit(6...14)
+                        .focused($focused)
+                        .accessibilityIdentifier("feedback.text")
+                } header: {
+                    Text("Deine Idee oder Kritik")
+                } footer: {
+                    Text("Eine Idee pro Nachricht hilft beim Auswerten. Bitte keine persönlichen Daten anderer.")
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+            }
+        }
+        .navigationTitle("Ideen und Feedback")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !sent {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Senden") { Task { await send() } }
+                        .disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).count < 3)
+                        .accessibilityIdentifier("feedback.send")
+                }
+            }
+        }
+        .onAppear { focused = true }
+    }
+
+    private func send() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let body = ["text": text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        "app_version": ProfileView.version]
+            let _: OKResponse = try await client.post("/api/v1/feedback", body: body)
+            sent = true
+            error = nil
         } catch {
             self.error = error.localizedDescription
         }

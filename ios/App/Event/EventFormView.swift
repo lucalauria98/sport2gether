@@ -31,7 +31,7 @@ struct EventFormView: View {
                 }
 
                 Section {
-                    LabeledContent("Ort", value: model.placeName)
+                    LabeledContent(model.meetpoint == nil ? "Ort" : "Treffpunkt", value: model.placeName)
                     NavigationLink {
                         ActivityPicker(selection: $model.activityChoice, custom: $model.customActivity,
                                        suggested: model.suggested, others: model.others)
@@ -104,6 +104,19 @@ struct EventFormView: View {
                     fieldFooter(model.error(for: "title", "description"), hint: nil)
                 }
                 .id("text")
+
+                if !model.isEditing {
+                    Section {
+                        Toggle("Nur mit Einladungslink", isOn: $model.linkOnly)
+                            .accessibilityIdentifier("form.linkOnly")
+                    } footer: {
+                        Text(model.linkOnly
+                             ? "Der Termin steht auf keiner Karte und in keiner Liste. Nach dem Anlegen teilst du den Link mit „Einladen“, etwa in eurer WhatsApp-Gruppe."
+                             : model.meetpoint != nil
+                                ? "Alle in der Gegend sehen den Treffpunkt. Trefft ihr euch bei jemandem zu Hause, schalte das besser ein."
+                                : "Alle in der Gegend sehen den Termin und können zusagen.")
+                    }
+                }
 
             }
             // Konflikt oder Fehler: dorthin springen, sonst sieht man ihn nicht

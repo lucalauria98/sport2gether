@@ -29,7 +29,7 @@ export async function GET(request: Request) {
   }>(
     `select id, name, street, lat, lon, features, access_level
        from place
-      where hidden_at is null and (name ilike $1 or street ilike $1)
+      where hidden_at is null and not is_meetpoint and (name ilike $1 or street ilike $1)
       order by ${near ? 'power(lat - $2, 2) + power((lon - $3) * 0.63, 2)' : 'name'}
       limit 20`,
     near ? [like, lat, lon] : [like],

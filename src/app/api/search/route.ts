@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   }>(
     `select id, name, street, lat, lon, features
        from place
-      where hidden_at is null
+      where hidden_at is null and not is_meetpoint
         and (name ilike $1 or street ilike $1)
       order by (name ilike $2) desc, name
       limit 8`,

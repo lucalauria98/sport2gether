@@ -34,6 +34,7 @@ export type SeriesRow = {
   max_participants: number | null
   min_participants: number | null
   status: 'active' | 'paused' | 'ended'
+  visibility: 'public' | 'link'
   resumed_at: Date | null
   created_at: Date
 }
@@ -117,9 +118,9 @@ export async function getSeries(id: string): Promise<SeriesRow | null> {
 export async function startSeries(eventId: string, intervalWeeks: 1 | 2): Promise<string> {
   const row = await queryOne<{ id: string }>(
     `insert into series (place_id, creator_id, activity, title, description, first_starts_at,
-                         interval_weeks, duration_min, max_participants, min_participants)
+                         interval_weeks, duration_min, max_participants, min_participants, visibility)
      select place_id, creator_id, activity, title, description, starts_at,
-            $2, duration_min, max_participants, min_participants
+            $2, duration_min, max_participants, min_participants, visibility
        from event where id = $1
      returning id`,
     [eventId, intervalWeeks],
@@ -156,7 +157,7 @@ export async function ensureUpcoming(seriesId: string, now: Date = new Date()): 
       `insert into event
          (place_id, creator_id, activity, title, description, starts_at, duration_min,
           max_participants, min_participants, visibility, share_slug, series_id, series_index)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'public',$10,$11,$12)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$13,$10,$11,$12)
        on conflict (series_id, series_index) where series_id is not null do nothing
        returning id`,
       [
@@ -172,6 +173,7 @@ export async function ensureUpcoming(seriesId: string, now: Date = new Date()): 
         newSlug(),
         s.id,
         k,
+        s.visibility,
       ],
     )
     if (row) {

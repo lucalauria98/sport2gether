@@ -293,3 +293,44 @@ export async function updateEvent(
 
   return { ok: true }
 }
+
+// ---------------------------------------------------------------------------
+// Treffpunkte (KONZEPT.md E20)
+// ---------------------------------------------------------------------------
+
+/**
+ * Legt einen Treffpunkt an: einen Punkt mit Namen fuer genau die Termine, die
+ * dort stattfinden. Er ist kein Sportplatz und taucht weder auf der Karte
+ * aller Orte noch in der Suche auf.
+ */
+export async function createMeetpoint(
+  userId: string,
+  raw: unknown,
+): Promise<{ ok: true; id: string } | WriteError> {
+  const m = (raw ?? {}) as Record<string, unknown>
+  const label = String(m.label ?? '').trim()
+  const lat = Number(m.lat)
+  const lon = Number(m.lon)
+  if (label.length < 2) {
+    return { ok: false, error: 'Wie heißt der Treffpunkt? Zum Beispiel „Wiese am Weiher“.', field: 'meetpoint' }
+  }
+  if (label.length > 80) return { ok: false, error: 'Der Name des Treffpunkts ist zu lang.', field: 'meetpoint' }
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    return { ok: false, error: 'Ungültiger Treffpunkt.', field: 'meetpoint' }
+  }
+  const row = await queryOne<{ id: string }>(
+    `insert into place (name, lat, lon, source, features, created_by, is_meetpoint)
+     values ($1, $2, $3, 'user', '{}'::text[], $4, true) returning id`,
+    [label, lat, lon, userId],
+  )
+  return { ok: true, id: row!.id }
+}
+
+/** Raeumt einen Treffpunkt weg, an dem doch kein Termin entstanden ist. */
+export async function deleteUnusedMeetpoint(placeId: string): Promise<void> {
+  await exec(
+    `delete from place where id = $1 and is_meetpoint
+       and not exists (select 1 from event where place_id = $1)`,
+    [placeId],
+  )
+}

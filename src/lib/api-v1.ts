@@ -142,7 +142,16 @@ export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
     starts_at: isoDate(ev.starts_at),
     duration_min: ev.duration_min,
     description: ev.description,
-    place: { id: ev.place_id, name: ev.place_name, lat: ev.place_lat, lon: ev.place_lon },
+    place: {
+      id: ev.place_id,
+      name: ev.place_name,
+      lat: ev.place_lat,
+      lon: ev.place_lon,
+      meetpoint: ev.place_is_meetpoint ?? false,
+    },
+    visibility: ev.visibility,
+    // Zum Teilen: Termine "nur mit Link" haben eine geheime Adresse
+    share_path: ev.visibility === 'link' ? `/e/${ev.share_slug}` : `/events/${ev.id}`,
     creator: { name: ev.creator_name },
     going: c.going,
     max_participants: ev.max_participants,

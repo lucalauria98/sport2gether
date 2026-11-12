@@ -1,5 +1,12 @@
 import Foundation
 
+/// Frei gewaehlter Treffpunkt statt eines Sportplatzes (E20)
+struct Meetpoint: Codable, Equatable, Hashable, Sendable {
+    var label: String
+    var lat: Double
+    var lon: Double
+}
+
 struct Activity: Codable, Hashable, Sendable {
     let key: String
     let label: String
@@ -25,11 +32,16 @@ struct EventDraft: Encodable, Equatable {
     var force: Bool?
     /// Nur beim Anlegen: "weekly" oder "biweekly" (E13)
     var repeats: String?
+    /// Nur beim Anlegen, statt placeID
+    var meetpoint: Meetpoint?
+    /// Nur beim Anlegen: "link" heisst nur mit Einladungslink
+    var visibility: String?
 
     enum CodingKeys: String, CodingKey {
         case placeID = "place_id"
         case activity, title, description, force
         case repeats = "repeat"
+        case meetpoint, visibility
         case startsAt = "starts_at"
         case durationMin = "duration_min"
         case maxParticipants = "max_participants"
@@ -48,6 +60,8 @@ struct EventDraft: Encodable, Equatable {
         try c.encode(minParticipants, forKey: .minParticipants)
         try c.encodeIfPresent(force, forKey: .force)
         try c.encodeIfPresent(repeats, forKey: .repeats)
+        try c.encodeIfPresent(meetpoint, forKey: .meetpoint)
+        try c.encodeIfPresent(visibility, forKey: .visibility)
     }
 }
 
@@ -56,6 +70,8 @@ struct EventDraft: Encodable, Equatable {
 final class EventFormModel {
     enum Mode {
         case create(placeID: String, placeName: String)
+        /// An einem frei gewaehlten Treffpunkt (E20)
+        case createAt(Meetpoint)
         case edit(EventDetail)
     }
 
@@ -75,6 +91,8 @@ final class EventFormModel {
     var limitMin = false
     var minParticipants = 4
     var repetition = Repetition.never
+    /// Nur mit Einladungslink: nicht auf der Karte und in keiner Liste (E6)
+    var linkOnly = false
 
     /// Wie oft der Termin stattfindet (KONZEPT.md E13).
     enum Repetition: String, CaseIterable, Identifiable {
@@ -113,15 +131,23 @@ final class EventFormModel {
     var placeName: String {
         switch mode {
         case .create(_, let name): name
+        case .createAt(let meetpoint): meetpoint.label
         case .edit(let event): event.place.name
         }
     }
 
+    /// Leer bei einem neuen Treffpunkt
     var placeID: String {
         switch mode {
         case .create(let id, _): id
+        case .createAt: ""
         case .edit(let event): event.place.id
         }
+    }
+
+    var meetpoint: Meetpoint? {
+        if case .createAt(let meetpoint) = mode { return meetpoint }
+        return nil
     }
 
     /// Die gewaehlte Aktivitaet als Text, wie die Webseite sie speichert.
@@ -197,7 +223,8 @@ final class EventFormModel {
     func loadActivities() async {
         guard all.isEmpty else { return }
         do {
-            let response: ActivitiesResponse = try await client.get("/api/v1/activities?place_id=\(placeID)")
+            let path = placeID.isEmpty ? "/api/v1/activities" : "/api/v1/activities?place_id=\(placeID)"
+            let response: ActivitiesResponse = try await client.get(path)
             suggested = response.suggested
             all = response.all
             if activityChoice.isEmpty, !isEditing, let first = suggested.first {
@@ -222,7 +249,7 @@ final class EventFormModel {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
         return EventDraft(
-            placeID: isEditing ? nil : placeID,
+            placeID: isEditing || placeID.isEmpty ? nil : placeID,
             activity: activity,
             title: trimmedTitle.isEmpty ? nil : trimmedTitle,
             description: trimmedDetails.isEmpty ? nil : trimmedDetails,
@@ -231,7 +258,9 @@ final class EventFormModel {
             maxParticipants: limitMax ? maxParticipants : nil,
             minParticipants: limitMin ? minParticipants : nil,
             force: isEditing ? nil : force,
-            repeats: isEditing || repetition == .never ? nil : repetition.rawValue
+            repeats: isEditing || repetition == .never ? nil : repetition.rawValue,
+            meetpoint: isEditing ? nil : meetpoint,
+            visibility: isEditing ? nil : (linkOnly ? "link" : "public")
         )
     }
 
@@ -245,7 +274,7 @@ final class EventFormModel {
         do {
             let saved: EventDetail
             switch mode {
-            case .create:
+            case .create, .createAt:
                 saved = try await client.post("/api/v1/events", body: draft(force: force))
             case .edit(let event):
                 saved = try await client.patch("/api/v1/events/\(event.id)", body: draft())

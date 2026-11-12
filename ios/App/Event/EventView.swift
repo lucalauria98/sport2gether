@@ -33,6 +33,14 @@ struct EventView: View {
         .navigationTitle("Termin")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let event = model.event, let url = event.shareURL, event.isOpen {
+                ToolbarItem(placement: .primaryAction) {
+                    ShareLink(item: url, message: Text(event.inviteText)) {
+                        Label("Einladen", systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("event.share")
+                }
+            }
             if let event = model.event {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -340,8 +348,18 @@ private struct EventInfoSection: View {
                 Label(series.label, systemImage: "repeat")
                     .accessibilityIdentifier("event.series")
             }
-            NavigationLink(value: Route.place(id: event.place.id, name: event.place.name)) {
-                Label(event.place.name, systemImage: "mappin.and.ellipse")
+            if event.isLinkOnly {
+                Label("Nur mit Einladungslink, nicht auf der Karte", systemImage: "lock")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("event.linkOnly")
+            }
+            if event.place.meetpoint == true {
+                // Ein Treffpunkt hat keine eigene Ortsseite mit Ausstattung
+                Label(event.place.name, systemImage: "mappin")
+            } else {
+                NavigationLink(value: Route.place(id: event.place.id, name: event.place.name)) {
+                    Label(event.place.name, systemImage: "mappin.and.ellipse")
+                }
             }
             RouteButton(name: event.place.name, lat: event.place.lat, lon: event.place.lon)
             if let description = event.description {

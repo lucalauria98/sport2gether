@@ -6,14 +6,16 @@ struct AppMain: App {
     @State private var areas: AreaStore
 
     init() {
-        let areas = AreaStore()
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
-        // UI-Tests starten abgemeldet und ohne Gegend
-        if env["UITEST_RESET"] == "1" {
+        // UI-Tests starten abgemeldet, ohne Gegend und mit allen Schaltern wie neu
+        if env["UITEST_RESET"] == "1", let bundle = Bundle.main.bundleIdentifier {
             KeychainTokenStore().clear()
-            areas.reset()
+            UserDefaults.standard.removePersistentDomain(forName: bundle)
         }
+        #endif
+        let areas = AreaStore()
+        #if DEBUG
         // "lat,lon,km,Name": Gegend vorgeben, dann entfaellt der erste Start
         if let raw = env["UITEST_AREA"] {
             let parts = raw.split(separator: ",").map(String.init)

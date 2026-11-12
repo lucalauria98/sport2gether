@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const eventsOnly = params.get('events') === '1'
 
   const found = await placesInBBox(
-    box.west, box.south, box.east, box.north, [], MAX_PLACES, eventsOnly ? [] : ['public'],
+    box.west, box.south, box.east, box.north, [], MAX_PLACES, eventsOnly ? [] : ['public'], eventsOnly,
   )
   const places = eventsOnly ? found.filter((p) => (p.upcoming ?? 0) > 0) : found
   return NextResponse.json({

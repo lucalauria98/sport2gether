@@ -18,6 +18,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   oben rechts und zeigt den Umkreis als Kreis. Tabs: In der Nähe, Meine
   Termine, Neu, Profil. Der Standort wird nur einmal bestimmt und auf etwa
   einen Kilometer gerundet.
+- **Treffpunkt frei wählen und Einladen (E20)**: Im Tab „Neu“ lässt sich mit
+  dem Knopf oben rechts die Anzeige der Sportplätze ab- und anschalten. Ein Tipp
+  irgendwo auf die Karte oder eine Adresse in der Suche wird zum Treffpunkt; man
+  gibt ihm einen Namen („Bei Luca“), die Adresse ist vorbelegt. Treffpunkte
+  erscheinen nicht als Sportplatz auf der Karte oder in der Suche. Neu ist
+  „Nur mit Einladungslink“: Solche Termine stehen auf keiner Karte und in keiner
+  Liste. Jeder Termin hat oben einen Knopf „Einladen“, der den Link etwa per
+  WhatsApp teilt.
+- **Ideen und Feedback**: Im Profil gibt es „Ideen und Feedback“, auch ohne
+  Anmeldung. Alles wird gesammelt; `npm run feedback` zeigt die offenen
+  Einträge als Liste zum Auswerten, mit `-- --erledigt` werden sie abgehakt.
 - **Regelmäßige Termine (E13)**: Beim Anlegen in der App lässt sich „Jede
   Woche“ oder „Alle zwei Wochen“ wählen. Es stehen immer die nächsten zwei
   Termine fest, jeder mit eigenen Zusagen und Warteliste, auch über die

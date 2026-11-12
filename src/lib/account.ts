@@ -79,6 +79,10 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
         [userId],
       ),
     ])
+  const feedback = await query(
+    'select text, created_at from feedback where user_id = $1 order by created_at',
+    [userId],
+  )
 
   return {
     exportiert_am: new Date().toISOString(),
@@ -94,6 +98,7 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     e_mails: mails,
     meldungen: reports,
     vorschlaege: suggestions,
+    ideen_und_feedback: feedback,
   }
 }
 

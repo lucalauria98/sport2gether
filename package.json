@@ -17,7 +17,8 @@
     "predev": "node scripts/copy-maplibre-worker.mjs",
     "prebuild": "node scripts/copy-maplibre-worker.mjs",
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
-    "db:push": "tsx scripts/db-push.ts"
+    "db:push": "tsx scripts/db-push.ts",
+    "feedback": "tsx scripts/feedback.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
