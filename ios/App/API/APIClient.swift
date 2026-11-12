@@ -51,13 +51,25 @@ struct APIClient: Sendable {
     }
 
     func request(_ path: String, method: String) -> URLRequest {
-        var req = URLRequest(url: baseURL.appending(path: path))
+        var req = URLRequest(url: url(for: path))
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token = tokens.token {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         return req
+    }
+
+    /// Haengt den Pfad an die Basisadresse. Ein Teil nach "?" ist die Abfrage
+    /// und darf nicht als Pfad maskiert werden (sonst wird "?" zu "%3F").
+    func url(for path: String) -> URL {
+        let parts = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        let url = baseURL.appending(path: String(parts[0]))
+        guard parts.count == 2,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return url }
+        components.percentEncodedQuery = String(parts[1])
+        return components.url ?? url
     }
 
     private func send<T: Decodable>(_ req: URLRequest) async throws -> T {

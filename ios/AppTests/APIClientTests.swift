@@ -20,6 +20,12 @@ struct APIClientTests {
         #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer abc")
     }
 
+    @Test func abfrageWirdNichtAlsPfadMaskiert() {
+        let client = APIClient(baseURL: base, tokens: MemoryTokenStore())
+        let req = client.request("/api/v1/places?bbox=6.9,51.1,7.2,51.2", method: "GET")
+        #expect(req.url?.absoluteString == "http://localhost:3000/api/v1/places?bbox=6.9,51.1,7.2,51.2")
+    }
+
     @Test func ohneTokenKeinAuthorizationHeader() {
         let client = APIClient(baseURL: base, tokens: MemoryTokenStore())
         let req = client.request("/api/health", method: "GET")
