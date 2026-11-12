@@ -1,0 +1,14 @@
+So ersetzt du die Rechtstexte
+=============================
+
+Die drei Dateien impressum.txt, datenschutz.txt und nutzungsbedingungen.txt
+in diesem Ordner sind der Text der Seiten /impressum, /datenschutz und
+/nutzungsbedingungen. Einfach den Text austauschen und speichern, dann neu
+veroeffentlichen. Programmieren ist nicht noetig.
+
+Regeln:
+- Eine Zeile mit "# " am Anfang ist eine Ueberschrift.
+- Eine Leerzeile trennt Absaetze.
+- Zeilen mit "- " am Anfang bilden eine Aufzaehlung.
+- Die erste Zeile "PLATZHALTER" zeigt den gelben Hinweis oben auf der Seite.
+  Sie muss weg, sobald der echte, gepruefte Text drin steht.

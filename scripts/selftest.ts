@@ -507,6 +507,56 @@ for (const c of textCols) {
 }
 check('Keine Zeile enthaelt mehr die E-Mail-Adresse', leaks, [])
 
+// Zwei Personen mit gleichem Anzeigenamen: Loeschen der einen darf die
+// Benachrichtigungen ueber die andere nicht beruehren.
+const fan = await makeUser('Fan')
+const twinA = (await queryOne<{ id: string }>(
+  `insert into app_user (email, display_name) values ('twin-a@test.local', 'Zwilling') returning id`))!.id
+const twinB = (await queryOne<{ id: string }>(
+  `insert into app_user (email, display_name) values ('twin-b@test.local', 'Zwilling') returning id`))!.id
+await exec(`insert into user_follow (follower_id, followed_id) values ($1, $2), ($1, $3)`, [fan, twinA, twinB])
+for (const [tw, slug] of [[twinA, 'twin-a'], [twinB, 'twin-b']] as const) {
+  const e = await queryOne<{ id: string }>(
+    `insert into event (place_id, creator_id, activity, starts_at, share_slug, visibility)
+     values ($1, $2, 'Fußball', now() + interval '4 days', $3, 'public') returning id`,
+    [place!.id, tw, slug],
+  )
+  await fanout.fanOutNewEvent(e!.id)
+  await fanout.fanOutJoin(e!.id, tw)
+}
+const twinCount = async (actor: string) => ({
+  notif: (await query('select 1 from notification where user_id = $1 and actor_id = $2', [fan, actor])).length,
+  mail: (await query('select 1 from outbox where actor_id = $1', [actor])).length,
+})
+check('Zwillinge: beide haben Benachrichtigungen und Mails ausgeloest',
+  [(await twinCount(twinA)).notif > 0, (await twinCount(twinA)).mail > 0, (await twinCount(twinB)).notif > 0],
+  [true, true, true])
+const twinBBefore = await twinCount(twinB)
+await acct.deleteAccount(twinA)
+check('Zwillinge: Benachrichtigungen und Mails ueber die geloeschte Person weg',
+  [(await query('select 1 from notification where actor_id = $1', [twinA])).length,
+   (await query('select 1 from outbox where actor_id = $1', [twinA])).length], [0, 0])
+check('Zwillinge: die ueber die andere bleiben stehen', await twinCount(twinB), twinBBefore)
+
+// --- Rechtstexte ----------------------------------------------------------
+
+const legal = await import('../src/lib/legal.ts')
+const doc = legal.parseLegal('PLATZHALTER\n# Titel\nZeile eins\nZeile zwei\n\n- a\n- b\n')
+check('Rechtstext: Platzhalter erkannt', doc.placeholder, true)
+check('Rechtstext: Ueberschrift, Absatz, Liste', doc.blocks, [
+  { kind: 'h', text: 'Titel' },
+  { kind: 'p', text: 'Zeile eins Zeile zwei' },
+  { kind: 'ul', items: ['a', 'b'] },
+])
+for (const n of ['impressum', 'datenschutz', 'nutzungsbedingungen'] as const) {
+  check(`Rechtstext ${n} ist lesbar`, legal.loadLegal(n).blocks.length > 0, true)
+}
+check(
+  'Nutzungsbedingungen nennen Mindestalter 16',
+  JSON.stringify(legal.loadLegal('nutzungsbedingungen')).includes('ab 16 Jahren'),
+  true,
+)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

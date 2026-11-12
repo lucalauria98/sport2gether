@@ -200,6 +200,9 @@ create table if not exists notification (
   read_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+-- actor_id: die Person, die das ausgeloest hat ("Anna hat einen Termin angelegt").
+-- Wird ihr Konto geloescht, verschwindet auch die Benachrichtigung ueber sie.
+alter table notification add column if not exists actor_id uuid references app_user(id) on delete cascade;
 create index if not exists notification_user_idx on notification(user_id, read_at, created_at desc);
 
 -- ---------------------------------------------------------------------------
@@ -325,3 +328,4 @@ create table if not exists outbox (
   sent_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+alter table outbox add column if not exists actor_id uuid references app_user(id) on delete cascade;

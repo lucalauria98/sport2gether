@@ -1,0 +1,15 @@
+PLATZHALTER
+# Datenschutzerklärung
+Dies ist ein Platzhalter und kein gültiger Rechtstext. Der echte Text muss vor einem öffentlichen Start von einem Menschen eingesetzt und anwaltlich geprüft werden.
+
+# Verantwortlicher
+[Name und Anschrift hier einsetzen]
+
+# Welche Daten verarbeitet werden
+[Hier einsetzen: E-Mail-Adresse, Anzeigename, Termine, Kommentare, Server-Protokolle]
+
+# Auftragsverarbeiter und Empfänger
+[Hier einsetzen: Hosting, Datenbank, E-Mail-Versand, Kartendienste]
+
+# Deine Rechte
+[Auskunft, Berichtigung, Löschung, Beschwerde bei der Aufsichtsbehörde: Text hier einsetzen]

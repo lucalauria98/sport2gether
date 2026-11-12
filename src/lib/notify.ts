@@ -11,11 +11,15 @@ import { APP_NAME } from './brand'
  */
 export async function notify(
   userId: string,
-  n: { kind: string; title: string; body?: string; url?: string },
+  n: { kind: string; title: string; body?: string; url?: string; actorId?: string | null },
 ): Promise<void> {
+  // actorId: die Person, die das ausgeloest hat. Beim Loeschen ihres Kontos
+  // verschwinden dadurch auch die Nachrichten ueber sie (Fremdschluessel).
+  const actorId = n.actorId ?? null
   await exec(
-    `insert into notification (user_id, kind, title, body, url) values ($1, $2, $3, $4, $5)`,
-    [userId, n.kind, n.title, n.body ?? null, n.url ?? null],
+    `insert into notification (user_id, kind, title, body, url, actor_id)
+     values ($1, $2, $3, $4, $5, $6)`,
+    [userId, n.kind, n.title, n.body ?? null, n.url ?? null, actorId],
   )
 
   const user = await queryOne<{ email: string; display_name: string }>(
@@ -32,6 +36,7 @@ export async function notify(
       (n.url ? `${base}${n.url}\n\n` : '') +
       `Du bekommst das, weil du in ${APP_NAME} etwas abonniert hast oder jemandem folgst. ` +
       `Abos und Folgen kannst du in deinem Profil ändern.`,
+    actorId,
   )
 }
 

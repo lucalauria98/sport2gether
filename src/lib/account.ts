@@ -139,16 +139,9 @@ export async function deleteAccount(userId: string): Promise<boolean> {
     )
   }
 
-  // Benachrichtigungen an andere, die den Namen enthalten ("Anna hat einen
-  // Termin angelegt"). Trifft auch gleichnamige Personen, das nehmen wir hin.
-  const patterns = [`${user.display_name} hat einen Termin angelegt`, `${user.display_name} ist dabei: `]
-  for (const p of patterns) {
-    await exec(
-      `delete from notification where kind in ('new_event', 'follow_join') and starts_with(title, $1)`,
-      [p],
-    )
-    await exec('delete from outbox where starts_with(subject, $1)', [p])
-  }
+  // Benachrichtigungen und Mails anderer, die diese Person ausgeloest hat
+  // (notification.actor_id, outbox.actor_id), gehen beim Loeschen des Kontos
+  // ueber den Fremdschluessel (on delete cascade) mit weg.
 
   await exec('delete from notification where user_id = $1', [userId])
   await exec('delete from subscription where user_id = $1', [userId])
