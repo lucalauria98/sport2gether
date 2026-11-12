@@ -40,15 +40,34 @@ iPhone und Mac müssen im selben WLAN sein, und im Hauptordner muss
 `npm run dev` laufen. Ohne bezahltes Entwicklerkonto läuft die App 7 Tage,
 danach neu aufspielen.
 
+## Anmelden in der Entwicklung
+
+Ohne `SMTP_URL` verschickt der Server keine Mails. Dann zeigt die App den Code
+direkt unter dem Eingabefeld an („Einsetzen“), so wie `/anmelden` auf der
+Webseite den Link zeigt. In Produktion ohne Mailversand scheitert die
+Anmeldung stattdessen mit einer Meldung.
+
 ## Tests
+
+Unit-Tests, ohne Server (laufen auch auf GitHub):
 
 ```
 xcodebuild test -project App.xcodeproj -scheme App \
   -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
+UI-Tests: bedienen die App im Simulator wie ein Mensch, gegen den lokalen
+Server. Vorher im Hauptordner `npm run dev` ohne `SMTP_URL` starten, mit
+Testdaten (`npm run db:seed`). Sie legen Konten an und löschen sie am Ende
+wieder.
+
+```
+xcodebuild test -project App.xcodeproj -scheme AppUITests \
+  -destination "platform=iOS Simulator,name=iPhone 17 Pro"
+```
+
 Auf GitHub baut und testet `.github/workflows/ios.yml` bei jeder Änderung unter
-`ios/`.
+`ios/`, nur das Schema `App`.
 
 ## Name der App
 

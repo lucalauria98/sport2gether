@@ -7,6 +7,27 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **iPhone-App: Anmelden und Zusagen**: Auf der Terminseite steht unten groß
+  „Zusagen“. Wer nicht angemeldet ist, gibt seine E-Mail-Adresse ein, bekommt
+  einen sechsstelligen Code und tippt ihn ein (Einfügen aus der Mail geht). Neue
+  Konten fragen einmal nach einem Namen, damit andere nicht die Adresse sehen.
+  Danach ist man dabei oder, wenn der Termin voll ist, auf der Warteliste mit
+  Platznummer. Absagen geht mit Rückfrage, der Nächste rückt automatisch nach.
+  Angemeldete sehen, wer dabei ist und wer wartet.
+- **iPhone-App: Termin anlegen und bearbeiten**: Im Tab „Neu“ tippt man auf
+  einen Ort auf der Karte, auf jeder Ortsseite gibt es „Termin anlegen“. Das
+  Formular schlägt die Aktivitäten vor, die zum Ort passen, erlaubt aber jede
+  andere. Beginn, Dauer, Höchstzahl und Wunschzahl sind wählbar. Findet zur
+  gleichen Zeit schon etwas statt, bietet die App an, sich anzuschließen oder
+  trotzdem anzulegen. Fehler stehen am betroffenen Feld. Wer einen Termin
+  angelegt hat, kann ihn ändern oder absagen; bei neuer Zeit oder Absage
+  bekommen alle Beteiligten eine Nachricht.
+- **iPhone-App: Meine Termine, Konto und Melden**: Im Tab „Termine“ zeigt
+  „Meine“ alles, wo man dabei ist, wartet oder was man angelegt hat, auch
+  Abgesagtes. Im Profil lassen sich der Name ändern, abmelden und das Konto
+  löschen (mit Rückfrage, gleiche Wirkung wie auf der Webseite). Termine und
+  Personen lassen sich melden, auch ohne Anmeldung. Impressum, Datenschutz und
+  Nutzungsbedingungen sind verlinkt. Die App ist durchgehend deutsch.
 - **iPhone-App: Karte mit Orten und Terminen (ohne Anmeldung)**: Die App öffnet
   mit einer Karte von Solingen-Ohligs. Orte sind Markierungen, Orte mit
   kommenden Terminen sind größer, orange und zeigen die Zahl der Termine. Ein
@@ -83,6 +104,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   den entfernten Server.
 - Poolgröße über `DATABASE_POOL_MAX` einstellbar, weil Serverless je Instanz
   einen eigenen Pool öffnet.
+
+### Geändert
+- **Anmeldemail mit Code**: Die Mail enthält jetzt zusätzlich zum Link einen
+  sechsstelligen Code für die App. Er gilt 10 Minuten und nach fünf falschen
+  Versuchen nicht mehr. Code und Link gelten zusammen nur einmal.
+- **Keine Zusage mehr zu vergangenen Terminen**: Ist ein Termin vorbei, lehnt
+  der Server Zusagen ab, auf der Webseite wie in der App.
+- **Gleiche Prüfung für Webseite und App**: Beim Anlegen eines Termins prüfen
+  beide dieselben Regeln mit denselben Meldungen. Die Meldung zur Wunschzahl
+  heißt jetzt „Die Wunschzahl kann nicht größer sein als die Höchstzahl.“
 
 ### Behoben
 - **Ohne Versanddienst konnte sich in Produktion niemand anmelden**, ohne dass
