@@ -21,11 +21,24 @@ in `project.yml` unter `API_BASE_URL`.
 
 ## Auf dem eigenen iPhone
 
-iPhone per Kabel anschließen, in Xcode oben auswählen, ▶. Beim ersten Mal unter
-Signing & Capabilities dein Team wählen. Ohne bezahltes Entwicklerkonto läuft
-die App dort 7 Tage, danach neu aufspielen. Der Debug-Build erreicht
-`localhost` auf dem Mac nicht, dafür `API_BASE_URL` auf die Vercel-Adresse
-stellen.
+Einmalig:
+
+1. Am iPhone unter Einstellungen, Datenschutz & Sicherheit den
+   **Entwicklermodus** einschalten (erscheint, sobald das iPhone einmal per
+   Kabel mit Xcode verbunden war).
+2. In Xcode unter Settings, Accounts mit der Apple-ID anmelden.
+3. `ios/geraet-einrichten.sh` ausführen. Es trägt dein Team zum Signieren ein
+   und lässt die Debug-App mit dem Server auf diesem Mac sprechen
+   (`http://<Mac-Name>.local:3000`). Beide Werte landen in
+   `Config/Team.xcconfig` und `Config/Local.xcconfig`, die nicht ins Repo
+   gehören.
+4. `xcodegen generate`, in Xcode das iPhone wählen, ▶.
+5. Beim ersten Start am iPhone unter Einstellungen, Allgemein, VPN &
+   Geräteverwaltung dem eigenen Entwicklerprofil vertrauen.
+
+iPhone und Mac müssen im selben WLAN sein, und im Hauptordner muss
+`npm run dev` laufen. Ohne bezahltes Entwicklerkonto läuft die App 7 Tage,
+danach neu aufspielen.
 
 ## Tests
 

@@ -33,6 +33,10 @@ targets:
     platform: iOS
     sources:
       - path: App
+    # Ueberschreiben die Werte oben, siehe Config/Debug.xcconfig
+    configFiles:
+      Debug: Config/Debug.xcconfig
+      Release: Config/Release.xcconfig
     info:
       path: App/Info.plist
       properties:
@@ -43,12 +47,14 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        # Erlaubt http nur fuer localhost, damit Debug gegen npm run dev geht.
+        # Erlaubt http nur im lokalen Netz, damit Debug gegen npm run dev geht.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: In der Entwicklung spricht die App mit dem Server auf deinem Mac.
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
 
   AppTests:

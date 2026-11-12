@@ -1,0 +1,6 @@
+// Debug-Einstellungen. Die beiden lokalen Dateien sind nicht im Repo und
+// werden von ios/geraet-einrichten.sh angelegt.
+//   Team.xcconfig   DEVELOPMENT_TEAM, zum Signieren fuer das eigene iPhone
+//   Local.xcconfig  API_BASE_URL, damit das iPhone den Mac im WLAN erreicht
+#include? "Team.xcconfig"
+#include? "Local.xcconfig"
