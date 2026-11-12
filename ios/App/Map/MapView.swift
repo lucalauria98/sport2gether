@@ -19,7 +19,10 @@ struct PlacesMapView: View {
             Map(position: $position) {
                 ForEach(model.pins) { pin in
                     Annotation(pin.name, coordinate: pin.coordinate, anchor: .bottom) {
+                        // 44 pt Tippflaeche, auch wenn der Punkt selbst klein ist
                         PinView(pin: pin)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                             .onTapGesture { selected = pin }
                     }
                     .annotationTitles(pin.hasEvents ? .visible : .hidden)
