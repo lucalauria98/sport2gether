@@ -200,6 +200,9 @@ create table if not exists notification (
   read_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+-- actor_id: die Person, die das ausgeloest hat ("Anna hat einen Termin angelegt").
+-- Wird ihr Konto geloescht, verschwindet auch die Benachrichtigung ueber sie.
+alter table notification add column if not exists actor_id uuid references app_user(id) on delete cascade;
 create index if not exists notification_user_idx on notification(user_id, read_at, created_at desc);
 
 -- ---------------------------------------------------------------------------
@@ -235,7 +238,7 @@ create index if not exists outbound_click_place_idx on outbound_click(place_id);
 create table if not exists event (
   id                uuid primary key default gen_random_uuid(),
   place_id          uuid not null references place(id) on delete cascade,
-  creator_id        uuid not null references app_user(id) on delete cascade,
+  creator_id        uuid references app_user(id) on delete set null,
   activity          text not null,
   title             text,
   description       text,
@@ -251,6 +254,14 @@ create table if not exists event (
 );
 create index if not exists event_place_time_idx on event(place_id, starts_at);
 create index if not exists event_time_idx on event(starts_at);
+
+-- Konto loeschen (DSGVO Art. 17): Termine der Person bleiben ohne Ersteller
+-- stehen, damit Absagen und Verweise darauf nicht ins Leere laufen. Fuer
+-- Datenbanken, die vor dieser Aenderung angelegt wurden.
+alter table event alter column creator_id drop not null;
+alter table event drop constraint if exists event_creator_id_fkey;
+alter table event add constraint event_creator_id_fkey
+  foreign key (creator_id) references app_user(id) on delete set null;
 
 -- ---------------------------------------------------------------------------
 -- Zusagen mit Warteliste (KONZEPT.md E12)
@@ -277,12 +288,19 @@ create index if not exists rsvp_event_idx on rsvp(event_id, status, queued_at);
 create table if not exists comment (
   id          uuid primary key default gen_random_uuid(),
   event_id    uuid not null references event(id) on delete cascade,
-  user_id     uuid not null references app_user(id) on delete cascade,
+  user_id     uuid references app_user(id) on delete set null,
   body        text not null,
   deleted_at  timestamptz,
   created_at  timestamptz not null default now()
 );
 create index if not exists comment_event_idx on comment(event_id, created_at);
+
+-- Kommentare bleiben nach dem Loeschen eines Kontos stehen, ohne Autor
+-- (Anzeige: "Geloeschtes Konto"). Fuer aeltere Datenbanken.
+alter table comment alter column user_id drop not null;
+alter table comment drop constraint if exists comment_user_id_fkey;
+alter table comment add constraint comment_user_id_fkey
+  foreign key (user_id) references app_user(id) on delete set null;
 
 -- ---------------------------------------------------------------------------
 -- Meldungen (KONZEPT.md E11: Pflicht, sobald Nutzer Text erzeugen koennen)
@@ -310,3 +328,4 @@ create table if not exists outbox (
   sent_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+alter table outbox add column if not exists actor_id uuid references app_user(id) on delete cascade;

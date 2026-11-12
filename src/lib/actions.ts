@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { exec, queryOne } from './db'
 import { headers } from 'next/headers'
-import { clientIp, currentUser, requestMagicLink, signOut } from './auth'
+import { clientIp, clearSessionCookie, currentUser, requestMagicLink, signOut } from './auth'
+import { deleteAccount } from './account'
 import { mailConfigured } from './mail'
 import { isActivityKey, isFeatureKey } from './activities'
 import { checkLimit } from './limits'
@@ -123,6 +124,28 @@ export async function updateProfileAction(
 
   revalidatePath('/profil')
   return { ok: true, notice: 'Profil gespeichert.' }
+}
+
+/**
+ * Konto loeschen (DSGVO Art. 17). Zur Sicherheit muss die eigene E-Mail-Adresse
+ * eingetippt werden, ein versehentlicher Klick reicht nicht.
+ */
+export async function deleteAccountAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const user = await currentUser()
+  if (!user) return fail('Dafür musst du angemeldet sein.')
+
+  const typed = String(form.get('confirm_email') ?? '').trim().toLowerCase()
+  if (typed !== user.email.toLowerCase()) {
+    return fail('Die E-Mail-Adresse stimmt nicht. Zur Bestätigung bitte genau deine Adresse eintippen.')
+  }
+
+  await deleteAccount(user.id)
+  await clearSessionCookie()
+  revalidatePath('/', 'layout')
+  redirect('/')
 }
 
 /** Vorschlag fuer eine fehlende Sportart. Die Liste selbst bleibt fest (E4). */
