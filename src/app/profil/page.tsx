@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import DeleteAccountForm from '@/components/DeleteAccountForm'
 import ProfileForm from '@/components/ProfileForm'
 import RadiusSubscriptionForm from '@/components/RadiusSubscriptionForm'
 import { Card, Empty, EventCard, Heading } from '@/components/ui'
@@ -29,10 +30,10 @@ export default async function ProfilePage({
   const [mine, iFollow, myFollowers, subs, unread] = await Promise.all([
     query<EventWithPlace>(
       `select e.*, p.name as place_name, p.lat as place_lat, p.lon as place_lon,
-              u.display_name as creator_name
+              coalesce(u.display_name, 'Gelöschtes Konto') as creator_name
          from event e
          join place p on p.id = e.place_id
-         join app_user u on u.id = e.creator_id
+         left join app_user u on u.id = e.creator_id
          left join rsvp r on r.event_id = e.id and r.user_id = $1
         where ((r.user_id = $1 and r.status <> 'out') or e.creator_id = $1)
           and e.starts_at > now() - interval '1 day'
@@ -210,6 +211,31 @@ export default async function ProfilePage({
             ))}
           </div>
         )}
+      </section>
+
+      <section>
+        <Heading>Deine Daten</Heading>
+        <Card>
+          <p className="text-sm text-muted">
+            Alles, was wir über dich gespeichert haben, als Datei: Profil, Termine, Orte, Zusagen,
+            Kommentare, Abos, Folgen und Benachrichtigungen.
+          </p>
+          <a
+            href="/profil/daten"
+            download
+            className="mt-3 inline-block rounded-lg border border-line px-3 py-1.5 text-sm transition hover:border-ink"
+          >
+            Meine Daten herunterladen
+          </a>
+          <details className="mt-6">
+            <summary className="cursor-pointer text-sm font-medium text-red-700">
+              Konto löschen
+            </summary>
+            <div className="mt-3">
+              <DeleteAccountForm email={user.email} />
+            </div>
+          </details>
+        </Card>
       </section>
     </div>
   )

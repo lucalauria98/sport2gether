@@ -52,10 +52,10 @@ export default async function PublicProfilePage({ params }: Props) {
     me && me.id !== u.id ? isFollowing(me.id, u.id) : Promise.resolve(false),
     query<EventWithPlace>(
       `select distinct e.*, p.name as place_name, p.lat as place_lat, p.lon as place_lon,
-              c.display_name as creator_name
+              coalesce(c.display_name, 'Gelöschtes Konto') as creator_name
          from event e
          join place p on p.id = e.place_id
-         join app_user c on c.id = e.creator_id
+         left join app_user c on c.id = e.creator_id
          left join rsvp r on r.event_id = e.id and r.user_id = $1 and r.status = 'in'
         where e.visibility = 'public' and e.status = 'active'
           and e.starts_at > now() - interval '3 hours'

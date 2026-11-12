@@ -69,9 +69,13 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
         </p>
         <p className="mt-1 text-sm text-muted">
           {event.activity} · angelegt von{' '}
-          <Link href={`/nutzer/${event.creator_id}`} className="underline hover:text-ink">
-            {event.creator_name}
-          </Link>
+          {event.creator_id ? (
+            <Link href={`/nutzer/${event.creator_id}`} className="underline hover:text-ink">
+              {event.creator_name}
+            </Link>
+          ) : (
+            <span>{event.creator_name}</span>
+          )}
         </p>
       </div>
 
@@ -165,13 +169,17 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
                 {thread.map((c) => (
                   <li key={c.id} className="rounded-lg bg-canvas px-3 py-2">
                     <div className="flex items-baseline justify-between gap-2">
-                      <Link href={`/nutzer/${c.user_id}`} className="text-sm font-medium hover:underline">
-                        {c.display_name}
-                      </Link>
+                      {c.user_id ? (
+                        <Link href={`/nutzer/${c.user_id}`} className="text-sm font-medium hover:underline">
+                          {c.display_name}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-medium text-muted">{c.display_name}</span>
+                      )}
                       <span className="text-xs text-muted">{formatShort(c.created_at)}</span>
                     </div>
                     <p className="mt-1 text-sm whitespace-pre-line">{c.body}</p>
-                    {(user?.id === c.user_id || user?.is_admin) && (
+                    {((c.user_id && user?.id === c.user_id) || user?.is_admin) && (
                       <form action={deleteCommentAction} className="mt-1">
                         <input type="hidden" name="comment_id" value={c.id} />
                         <input type="hidden" name="event_id" value={event.id} />

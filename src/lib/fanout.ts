@@ -19,7 +19,7 @@ import { formatShort } from './format'
 
 export async function fanOutNewEvent(eventId: string): Promise<number> {
   const ev = await getEvent(eventId)
-  if (!ev || ev.visibility !== 'public' || ev.status !== 'active') return 0
+  if (!ev || !ev.creator_id || ev.visibility !== 'public' || ev.status !== 'active') return 0
 
   const subs = await subscribersForEvent({
     place_id: ev.place_id,
@@ -43,6 +43,7 @@ export async function fanOutNewEvent(eventId: string): Promise<number> {
         : `Neu bei ${ev.place_name}: ${title}`,
       body: `${ev.activity} · ${ev.place_name} · ${formatShort(ev.starts_at)}`,
       url: `/events/${ev.id}`,
+      actorId: ev.creator_id,
     })
   }
   return targets.size
@@ -67,6 +68,7 @@ export async function fanOutJoin(eventId: string, userId: string): Promise<numbe
       title: `${person.display_name} ist dabei: ${title}`,
       body: `${ev.place_name} · ${formatShort(ev.starts_at)}`,
       url: `/events/${ev.id}`,
+      actorId: userId,
     })
   }
   return fans.length

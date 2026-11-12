@@ -181,6 +181,12 @@ export async function signOut(): Promise<void> {
   jar.delete(SESSION_COOKIE)
 }
 
+/** Entfernt nur das Cookie, die Sitzungszeile ist dann schon geloescht. */
+export async function clearSessionCookie(): Promise<void> {
+  const jar = await cookies()
+  jar.delete(SESSION_COOKIE)
+}
+
 /**
  * Aufraeumen abgelaufener Tokens und Sitzungen. Tokens bleiben eine Stunde
  * laenger, weil die Zaehlung fuer die Begrenzung sie braucht.
