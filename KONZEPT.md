@@ -20,6 +20,28 @@ Kurzform des Kernablaufs:
 
 > Karte → Ort → Event → Zusage → Treffen
 
+### 1.1 MVP der iPhone-App, eingefroren
+
+**Ein Satz:** Jemand legt an einem Sportplatz einen Termin an, ein anderer sagt
+zu.
+
+**Ein Nutzertyp:** Wer in Solingen-Ohligs Freizeitsport treibt und Mitspieler
+sucht. Kein Betreiber, kein Verein, kein Admin in der App.
+
+**Ein Ablauf:** Karte → Ort → Termin → Anmeldung per Code → Zusage. Und
+andersherum: Ort → Termin anlegen.
+
+**Drin, weil Apple es verlangt:** Konto löschen in der App, Inhalte melden,
+Link zur Datenschutzerklärung.
+
+**Nicht drin, auch wenn der Server es kann:** Abos, Folgen, Kommentare,
+Posteingang, Push, Serientermine, Ort eintragen, Ausstattung korrigieren,
+Profil mit Sportarten, Suche. Diese Liste wird während des MVP **nicht
+geändert**. Neues kommt in den Ideenspeicher der ROADMAP.md.
+
+**Fertig, wenn:** Ein Freund installiert die App über TestFlight, findet einen
+Termin und sagt zu, ohne dass jemand daneben steht und erklärt.
+
 ---
 
 ## 2. Leitsätze
@@ -354,6 +376,30 @@ sie ohnehin ans Spielen denken. Daraus folgen drei Anforderungen:
 
 **Hinweis:** Plakate an fremden Zäunen und Laternen sind je nach Kommune
 genehmigungspflichtig.
+
+### E18 — iPhone-App jetzt, nicht erst nach dem Web
+
+Ändert E9 in der Reihenfolge, nicht im Aufbau. Die iPhone-App wird jetzt
+gebaut, als SwiftUI-App im Ordner `ios/`. Sie spricht nur mit dem eigenen
+Server über `/api/v1`, nie mit der Datenbank. Prüfregeln und Rechte bleiben auf
+dem Server (Abschnitt 7, Regel 5), deshalb braucht es keine Regeln in der
+Datenbank selbst.
+
+**Begründung:** Die Leute, die mitspielen sollen, wollen eine App auf dem
+iPhone, keine Webseite. Und über TestFlight lässt sich mit Freunden echter
+testen als über einen Link.
+
+Die Webseite bleibt: Sie ist das Ziel der QR-Codes am Platz (E17) und der Weg
+über Suchmaschinen (L5). Der Server unter der Webseite ist derselbe, den die
+App nutzt.
+
+**Bauweise:** In senkrechten Scheiben. Jede Scheibe geht durch alle Schichten,
+von der Datenbank bis zum Knopf, und ist danach auf dem iPhone ausprobierbar.
+Nicht erst alle Schnittstellen und dann alle Bildschirme. Die erste, noch
+hässliche Version geht so früh wie möglich auf TestFlight, weil Signieren und
+Hochladen immer länger dauern als erwartet.
+
+**Kosten:** Apple-Entwicklerkonto 99 USD im Jahr, Pflicht für TestFlight.
 
 ---
 
@@ -738,3 +784,4 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-09-04 | Version 0.2: E4 um zwei getrennte Listen ergänzt. Roadmap und Changelog als eigene Dateien. |
 | 2026-09-04 | Version 0.3: Abschnitt 5 um Zusammenfassung zu Anlagen erweitert. E13 Wunschzahl statt Absage. E6 Folgen geplant. Abschnitt 10 um OSM-Rückfluss und Identitätsprüfung ergänzt. |
 | 2026-09-04 | Version 0.5: E8 Abos und E6 Folgen umgesetzt, Posteingang statt E-Mail. Ausstattung durch Menschen korrigierbar, Import respektiert das. |
+| 2026-11-12 | E18: iPhone-App jetzt, gebaut in senkrechten Scheiben. MVP der App in Abschnitt 1.1 eingefroren. |

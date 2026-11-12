@@ -7,6 +7,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **iPhone-App: Karte mit Orten und Terminen (ohne Anmeldung)**: Die App öffnet
+  mit einer Karte von Solingen-Ohligs. Orte sind Markierungen, Orte mit
+  kommenden Terminen sind größer, orange und zeigen die Zahl der Termine. Ein
+  Tipp öffnet den Ort mit Ausstattung und Terminen, ein weiterer Tipp den
+  Termin (Beginn, Dauer, Zusagen, Warteliste, abgesagte Termine deutlich
+  markiert). „Route“ öffnet Apple Karten. Wird zu weit herausgezoomt, steht
+  dort „Näher heranzoomen“; gelöschte Einträge zeigen „Nicht mehr verfügbar“;
+  ohne Verbindung gibt es „Erneut versuchen“. Unten steht „Kartendaten:
+  OpenStreetMap“. Dafür gibt es neu `GET /api/v1/places`, `/api/v1/places/:id`
+  und `/api/v1/events/:id`, beschrieben in `docs/api.md`.
 - **Seiten für Impressum, Datenschutz und Nutzungsbedingungen**: Unter
   `/impressum`, `/datenschutz` und `/nutzungsbedingungen` stehen Seiten mit
   deutlich gekennzeichnetem Platzhaltertext (die Nutzungsbedingungen nennen das

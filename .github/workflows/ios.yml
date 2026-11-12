@@ -1,0 +1,37 @@
+# Baut und testet die iPhone-App, aber nur wenn sich unter ios/ etwas aendert.
+# macOS-Minuten zaehlen bei privaten Repos zehnfach, deshalb der Pfadfilter.
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+
+jobs:
+  bauen:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Projekt erzeugen
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Bauen und testen
+        run: |
+          # Irgendein verfuegbares iPhone im Simulator, Name und Version
+          # wechseln mit dem Runner-Image.
+          ID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          echo "Simulator: $ID"
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID"
+          xcodebuild test -project App.xcodeproj -scheme App -destination "id=$ID" \
+            CODE_SIGNING_ALLOWED=NO
