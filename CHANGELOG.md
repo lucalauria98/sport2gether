@@ -7,6 +7,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Seiten für Impressum, Datenschutz und Nutzungsbedingungen**: Unter
+  `/impressum`, `/datenschutz` und `/nutzungsbedingungen` stehen Seiten mit
+  deutlich gekennzeichnetem Platzhaltertext (die Nutzungsbedingungen nennen das
+  Mindestalter 16). Der Text liegt je Seite in einer Textdatei unter
+  `src/content/recht/` und lässt sich ohne Programmierkenntnisse ersetzen. Die
+  Fußzeile verlinkt auf jeder Seite alle drei. Auf `/anmelden` steht unter dem
+  Knopf der Hinweis, dass die Anmeldung die Bedingungen und die
+  Datenschutzerklärung einschließt. Es wird nichts abgefragt oder gespeichert (E16).
 - **Wöchentliche Sicherung mit geprüfter Wiederherstellung**: Jeden Montag und
   auf Knopfdruck wird die Datenbank gesichert, verschlüsselt (sie enthält
   E-Mail-Adressen), 90 Tage aufbewahrt und im selben Lauf in einen frischen

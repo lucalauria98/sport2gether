@@ -417,6 +417,25 @@ await exec(`update place set created_at = now() - interval '25 hours' where crea
 ])
 check('Orte von gestern zaehlen nicht mehr', await lim.checkLimit(spammer, 'place'), null)
 
+// --- Rechtstexte ----------------------------------------------------------
+
+const legal = await import('../src/lib/legal.ts')
+const doc = legal.parseLegal('PLATZHALTER\n# Titel\nZeile eins\nZeile zwei\n\n- a\n- b\n')
+check('Rechtstext: Platzhalter erkannt', doc.placeholder, true)
+check('Rechtstext: Ueberschrift, Absatz, Liste', doc.blocks, [
+  { kind: 'h', text: 'Titel' },
+  { kind: 'p', text: 'Zeile eins Zeile zwei' },
+  { kind: 'ul', items: ['a', 'b'] },
+])
+for (const n of ['impressum', 'datenschutz', 'nutzungsbedingungen'] as const) {
+  check(`Rechtstext ${n} ist lesbar`, legal.loadLegal(n).blocks.length > 0, true)
+}
+check(
+  'Nutzungsbedingungen nennen Mindestalter 16',
+  JSON.stringify(legal.loadLegal('nutzungsbedingungen')).includes('ab 16 Jahren'),
+  true,
+)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

@@ -61,6 +61,18 @@ export default function LoginPage() {
         </button>
 
         <p className="text-xs text-muted">
+          Mit der Anmeldung akzeptierst du die{' '}
+          <Link href="/nutzungsbedingungen" className="underline">
+            Nutzungsbedingungen
+          </Link>{' '}
+          und die{' '}
+          <Link href="/datenschutz" className="underline">
+            Datenschutzerklärung
+          </Link>
+          .
+        </p>
+
+        <p className="text-xs text-muted">
           Anmeldung mit Apple und Google fehlt noch. Beide sind vorgesehen, ändern aber nichts
           an deinem Konto.
         </p>
