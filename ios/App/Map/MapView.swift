@@ -1,29 +1,50 @@
 import MapKit
 import SwiftUI
 
-/// Startbildschirm: Karte mit Sportplaetzen. Ein Tipp oeffnet den Ort.
+/// Tab "Karte": Sportplaetze, ein Tipp oeffnet den Ort.
 struct PlacesMapView: View {
+    @State private var selected: PlacePin?
+
+    var body: some View {
+        PlacesMap { selected = $0 }
+            .sheet(item: $selected) { pin in
+                PlaceSheet(placeID: pin.id, fallbackName: pin.name)
+                    .presentationDetents([.medium, .large])
+            }
+    }
+}
+
+/// Karte mit Orten. Laedt bei jeder Bewegung und nach jeder Aenderung neu,
+/// damit neue Termine gleich als Zahl am Ort stehen.
+struct PlacesMap: View {
     /// Solingen-Ohligs
     static let start = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 51.1665, longitude: 7.0075),
         span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.04)
     )
 
+    let onSelect: (PlacePin) -> Void
+
+    @Environment(Session.self) private var session
     @State private var model = MapModel()
     @State private var position: MapCameraPosition = .region(Self.start)
-    @State private var selected: PlacePin?
     @State private var lastRegion = Self.start
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Map(position: $position) {
                 ForEach(model.pins) { pin in
-                    Annotation(pin.name, coordinate: pin.coordinate, anchor: .bottom) {
+                    Annotation(pin.name, coordinate: pin.coordinate, anchor: .center) {
                         // 44 pt Tippflaeche, auch wenn der Punkt selbst klein ist
                         PinView(pin: pin)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
-                            .onTapGesture { selected = pin }
+                            .onTapGesture { onSelect(pin) }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(pin.hasEvents ? "\(pin.name), \(pin.upcoming) kommende Termine" : pin.name)
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier(pin.hasEvents ? "pin.withEvents" : "pin")
+                            .accessibilityAction { onSelect(pin) }
                     }
                     .annotationTitles(pin.hasEvents ? .visible : .hidden)
                 }
@@ -32,6 +53,7 @@ struct PlacesMapView: View {
                 lastRegion = context.region
                 model.load(region: context.region)
             }
+            .onChange(of: session.changes) { model.load(region: lastRegion) }
 
             VStack(spacing: 8) {
                 StatusBanner(state: model.state, retry: { model.load(region: lastRegion) })
@@ -42,10 +64,6 @@ struct PlacesMapView: View {
                     .background(.ultraThinMaterial, in: Capsule())
             }
             .padding(.bottom, 8)
-        }
-        .sheet(item: $selected) { pin in
-            PlaceView(placeID: pin.id, fallbackName: pin.name)
-                .presentationDetents([.medium, .large])
         }
     }
 }
@@ -62,11 +80,9 @@ private struct PinView: View {
             }
             .overlay(Circle().stroke(.white, lineWidth: 2))
             .shadow(radius: 2)
-            .accessibilityLabel("\(pin.name), \(pin.upcoming) kommende Termine")
         } else {
-            Circle().fill(.gray.opacity(0.6)).frame(width: 12, height: 12)
+            Circle().fill(.gray.opacity(0.6)).frame(width: 14, height: 14)
                 .overlay(Circle().stroke(.white, lineWidth: 1))
-                .accessibilityLabel(pin.name)
         }
     }
 }

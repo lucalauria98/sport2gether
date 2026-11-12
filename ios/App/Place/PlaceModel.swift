@@ -54,7 +54,7 @@ enum LoadState<Value> {
 extension LoadState {
     /// 404 heisst: gibt es nicht mehr. Alles andere ist ein Fehler mit Text.
     static func from(_ error: Error) -> LoadState {
-        if case APIError.server(404, _) = error { return .gone }
+        if case APIError.server(404, _, _) = error { return .gone }
         return .failed(error.localizedDescription)
     }
 }
@@ -71,12 +71,18 @@ final class PlaceModel {
         self.client = client
     }
 
+    var place: PlaceDetail? {
+        if case .loaded(let place) = state { return place }
+        return nil
+    }
+
+    /// Laedt neu. Ist schon etwas da, bleibt es stehen, bis die Antwort kommt.
     func load() async {
-        state = .loading
+        if place == nil { state = .loading }
         do {
             state = .loaded(try await client.get("/api/v1/places/\(id)"))
         } catch {
-            state = .from(error)
+            if place == nil { state = .from(error) }
         }
     }
 }

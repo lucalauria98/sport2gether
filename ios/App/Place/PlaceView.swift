@@ -1,41 +1,91 @@
 import SwiftUI
 
-/// Ortsseite: Name, Ausstattung, kommende Termine, Route.
-struct PlaceView: View {
+/// Ortsseite als Blatt ueber der Karte, mit eigenem Navigationsstapel.
+struct PlaceSheet: View {
     let placeID: String
     let fallbackName: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PlaceScreen(placeID: placeID, fallbackName: fallbackName)
+                .appDestinations()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Schließen") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+/// Ortsseite: Name, Ausstattung, kommende Termine, Termin anlegen.
+struct PlaceScreen: View {
+    let fallbackName: String
+    @Environment(Session.self) private var session
     @State private var model: PlaceModel
+    @State private var showLogin = false
+    @State private var showForm = false
+    @State private var openEventID: String?
+    @State private var pendingEventID: String?
 
     init(placeID: String, fallbackName: String) {
-        self.placeID = placeID
         self.fallbackName = fallbackName
         _model = State(initialValue: PlaceModel(id: placeID))
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch model.state {
-                case .loading:
-                    ProgressView()
-                case .gone:
-                    MessageView(text: "Nicht mehr verfügbar", retry: nil)
-                case .failed(let message):
-                    MessageView(text: message) { Task { await model.load() } }
-                case .loaded(let place):
-                    PlaceContent(place: place)
-                }
+        Group {
+            switch model.state {
+            case .loading:
+                ProgressView()
+            case .gone:
+                MessageView(text: "Nicht mehr verfügbar", retry: nil)
+            case .failed(let message):
+                MessageView(text: message) { Task { await model.load() } }
+            case .loaded(let place):
+                PlaceContent(place: place, create: create)
             }
-            .navigationTitle(fallbackName)
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: String.self) { EventView(eventID: $0) }
         }
-        .task { await model.load() }
+        .navigationTitle(fallbackName)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: session.changes) { await model.load() }
+        .loginSheet(isPresented: $showLogin, reason: "Melde dich an, um einen Termin anzulegen.") {
+            showForm = true
+        }
+        .sheet(isPresented: $showForm, onDismiss: {
+            // Erst wenn das Formular zu ist, zum neuen Termin wechseln
+            if let id = pendingEventID {
+                pendingEventID = nil
+                openEventID = id
+            }
+        }) {
+            if let place = model.place {
+                EventFormView(
+                    mode: .create(placeID: place.id, placeName: place.name),
+                    onOpenEvent: { pendingEventID = $0 },
+                    onSaved: { saved in
+                        pendingEventID = saved.id
+                        session.didChange()
+                    }
+                )
+            }
+        }
+        .navigationDestination(item: $openEventID) { EventView(eventID: $0) }
+    }
+
+    private func create() {
+        if session.isSignedIn {
+            showForm = true
+        } else {
+            showLogin = true
+        }
     }
 }
 
 private struct PlaceContent: View {
     let place: PlaceDetail
+    let create: () -> Void
 
     var body: some View {
         List {
@@ -49,12 +99,27 @@ private struct PlaceContent: View {
                 RouteButton(name: place.name, lat: place.lat, lon: place.lon)
             }
 
+            Section {
+                Button(action: create) {
+                    Label("Termin anlegen", systemImage: "plus.circle.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("place.create")
+            } footer: {
+                Text("Leg fest, wann ihr hier was macht. Andere sehen es auf der Karte und können zusagen.")
+            }
+
             Section("Kommende Termine") {
                 if place.events.isEmpty {
                     Text("Noch keine Termine.").foregroundStyle(.secondary)
                 }
                 ForEach(place.events) { event in
-                    NavigationLink(value: event.id) { EventRow(event: event) }
+                    NavigationLink(value: Route.event(event.id)) { EventRow(event: event) }
                 }
             }
         }

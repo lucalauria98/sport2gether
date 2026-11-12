@@ -79,7 +79,7 @@ final class MapModel {
                 state = .ready
             } catch {
                 if Task.isCancelled { return }
-                if case APIError.server(400, _) = error {
+                if case APIError.server(400, _, _) = error {
                     pins = []
                     state = .tooBig
                 } else {

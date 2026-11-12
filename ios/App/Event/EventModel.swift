@@ -7,33 +7,82 @@ struct EventPlace: Decodable, Equatable, Sendable {
     let lon: Double
 }
 
-/// GET /api/v1/events/:id
+struct Participant: Decodable, Equatable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let status: String
+    let message: String?
+
+    var isWaiting: Bool { status == "waiting" }
+}
+
+/// GET /api/v1/events/:id, auch die Antwort auf Zusagen, Absagen, Aendern.
 struct EventDetail: Decodable, Equatable, Sendable {
+    struct Creator: Decodable, Equatable, Sendable {
+        let name: String
+    }
+
     let id: String
     let title: String
+    let customTitle: String?
+    let activity: String
     let activityLabel: String
     let startsAt: Date
     let durationMin: Int
     let description: String?
     let place: EventPlace
+    let creator: Creator
     let going: Int
     let maxParticipants: Int?
     let minParticipants: Int?
     let waiting: Int
     let status: String
     let cancelReason: String?
+    let ended: Bool
+    let signedIn: Bool
+    let myStatus: String?
+    let canEdit: Bool
+    let participants: [Participant]
 
     var isCancelled: Bool { status == "cancelled" }
     var endsAt: Date { startsAt.addingTimeInterval(TimeInterval(durationMin * 60)) }
+    var isFull: Bool { maxParticipants.map { going >= $0 } ?? false }
+    var isGoing: Bool { myStatus == "in" }
+    var isWaiting: Bool { myStatus == "waiting" }
+    /// Kann man noch zusagen oder absagen?
+    var isOpen: Bool { !isCancelled && !ended }
+
+    /// Platz auf der Warteliste, 1 ist der Naechste.
+    func waitingPosition(of userID: String?) -> Int? {
+        guard let userID else { return nil }
+        let queue = participants.filter(\.isWaiting)
+        return queue.firstIndex { $0.id == userID }.map { $0 + 1 }
+    }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, place, going, waiting, status
+        case id, title, activity, description, place, creator, going, waiting, status, ended, participants
+        case customTitle = "custom_title"
         case activityLabel = "activity_label"
         case startsAt = "starts_at"
         case durationMin = "duration_min"
         case maxParticipants = "max_participants"
         case minParticipants = "min_participants"
         case cancelReason = "cancel_reason"
+        case signedIn = "signed_in"
+        case myStatus = "my_status"
+        case canEdit = "can_edit"
+    }
+}
+
+/// "Freitag, 14. November" und "18:00–19:30 Uhr"
+enum EventTime {
+    static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
+    static func range(_ start: Date, _ end: Date) -> String {
+        let time = Date.FormatStyle(date: .omitted, time: .shortened)
+        return "\(start.formatted(time))–\(end.formatted(time)) Uhr"
     }
 }
 
@@ -41,20 +90,63 @@ struct EventDetail: Decodable, Equatable, Sendable {
 @Observable
 final class EventModel {
     var state: LoadState<EventDetail> = .loading
+    var busy = false
+    /// Fehler einer Aktion (Zusagen, Absagen), die Seite bleibt sichtbar.
+    var actionError: String?
+
     private let client: APIClient
-    private let id: String
+    let id: String
 
     init(id: String, client: APIClient = .shared) {
         self.id = id
         self.client = client
     }
 
+    var event: EventDetail? {
+        if case .loaded(let event) = state { return event }
+        return nil
+    }
+
+    /// Laedt neu. Ist schon etwas da, bleibt es stehen, bis die Antwort kommt.
     func load() async {
-        state = .loading
+        if event == nil { state = .loading }
         do {
             state = .loaded(try await client.get("/api/v1/events/\(id)"))
         } catch {
-            state = .from(error)
+            if event == nil || isGone(error) { state = .from(error) }
         }
+    }
+
+    func join() async -> Bool { await act("join") }
+    func leave() async -> Bool { await act("leave") }
+
+    func cancel(reason: String) async -> Bool {
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        return await act("cancel", body: trimmed.isEmpty ? [:] : ["reason": trimmed])
+    }
+
+    /// Nach dem Bearbeiten kommt der Termin schon vom Formular.
+    func replace(with event: EventDetail) {
+        state = .loaded(event)
+    }
+
+    private func act(_ action: String, body: [String: String] = [:]) async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            state = .loaded(try await client.post("/api/v1/events/\(id)/\(action)", body: body))
+            actionError = nil
+            return true
+        } catch {
+            actionError = error.localizedDescription
+            if isGone(error) { state = .gone }
+            return false
+        }
+    }
+
+    private func isGone(_ error: Error) -> Bool {
+        if case APIError.server(404, _, _) = error { return true }
+        return false
     }
 }

@@ -1,0 +1,254 @@
+import Foundation
+
+struct Activity: Decodable, Hashable, Sendable {
+    let key: String
+    let label: String
+}
+
+/// GET /api/v1/activities?place_id=
+struct ActivitiesResponse: Decodable, Sendable {
+    let suggested: [Activity]
+    let all: [Activity]
+}
+
+/// Eingabe fuer POST /api/v1/events und PATCH /api/v1/events/:id.
+/// Leere freiwillige Felder gehen als null raus, damit Bearbeiten sie leert.
+struct EventDraft: Encodable, Equatable {
+    var placeID: String?
+    var activity: String
+    var title: String?
+    var description: String?
+    var startsAt: Date
+    var durationMin: Int
+    var maxParticipants: Int?
+    var minParticipants: Int?
+    var force: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case placeID = "place_id"
+        case activity, title, description, force
+        case startsAt = "starts_at"
+        case durationMin = "duration_min"
+        case maxParticipants = "max_participants"
+        case minParticipants = "min_participants"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(placeID, forKey: .placeID)
+        try c.encode(activity, forKey: .activity)
+        try c.encode(title, forKey: .title)
+        try c.encode(description, forKey: .description)
+        try c.encode(startsAt, forKey: .startsAt)
+        try c.encode(durationMin, forKey: .durationMin)
+        try c.encode(maxParticipants, forKey: .maxParticipants)
+        try c.encode(minParticipants, forKey: .minParticipants)
+        try c.encodeIfPresent(force, forKey: .force)
+    }
+}
+
+@MainActor
+@Observable
+final class EventFormModel {
+    enum Mode {
+        case create(placeID: String, placeName: String)
+        case edit(EventDetail)
+    }
+
+    /// Auswahl "eigene Aktivitaet" im Picker
+    static let customTag = "__eigene__"
+    static let durations = [30, 45, 60, 90, 120, 180, 240]
+
+    let mode: Mode
+    var activityChoice = ""
+    var customActivity = ""
+    var title = ""
+    var details = ""
+    var startsAt: Date
+    var durationMin = 90
+    var limitMax = false
+    var maxParticipants = 10
+    var limitMin = false
+    var minParticipants = 4
+
+    var suggested: [Activity] = []
+    var all: [Activity] = []
+    var busy = false
+    var error: String?
+    var errorField: String?
+    var conflicts: [EventSummary] = []
+
+    private let client: APIClient
+
+    init(mode: Mode, client: APIClient = .shared, now: Date = .now) {
+        self.mode = mode
+        self.client = client
+        startsAt = Self.defaultStart(now: now)
+        if case .edit(let event) = mode { fill(from: event) }
+    }
+
+    var isEditing: Bool {
+        if case .edit = mode { return true }
+        return false
+    }
+
+    var placeName: String {
+        switch mode {
+        case .create(_, let name): name
+        case .edit(let event): event.place.name
+        }
+    }
+
+    var placeID: String {
+        switch mode {
+        case .create(let id, _): id
+        case .edit(let event): event.place.id
+        }
+    }
+
+    /// Die gewaehlte Aktivitaet als Text, wie die Webseite sie speichert.
+    var activity: String {
+        activityChoice == Self.customTag
+            ? customActivity.trimmingCharacters(in: .whitespacesAndNewlines)
+            : activityChoice
+    }
+
+    var canSave: Bool { !activity.isEmpty && !busy }
+
+    /// Was im Formular neben "Was macht ihr?" steht.
+    var activityDisplay: String {
+        if activityChoice.isEmpty { return "Bitte wählen" }
+        if activityChoice == Self.customTag { return "Eigene Eingabe" }
+        return activityChoice
+    }
+
+    /// Aktivitaeten, die nicht schon vorgeschlagen sind.
+    var others: [Activity] {
+        let shown = Set(suggested.map(\.label))
+        return all.filter { !shown.contains($0.label) }
+    }
+
+    var durationChoices: [Int] {
+        Self.durations.contains(durationMin) ? Self.durations : (Self.durations + [durationMin]).sorted()
+    }
+
+    /// Vorschlag fuer den Beginn: volle Stunde, eine nach der naechsten
+    /// (15:40 wird 17:00). Laege das nach 20 Uhr oder vor 8 Uhr, dann der
+    /// naechste Abend um 18 Uhr, denn nachts verabredet sich niemand.
+    static func defaultStart(now: Date, calendar: Calendar = .current) -> Date {
+        let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        let candidate = calendar.date(byAdding: .hour, value: 2, to: hourStart) ?? now
+        let hour = calendar.component(.hour, from: candidate)
+        if (8...20).contains(hour) { return candidate }
+        let today18 = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: now) ?? candidate
+        return today18 > now ? today18 : calendar.date(byAdding: .day, value: 1, to: today18) ?? candidate
+    }
+
+    static func durationLabel(_ minutes: Int) -> String {
+        switch minutes {
+        case ..<60: "\(minutes) Minuten"
+        case 60: "1 Stunde"
+        default:
+            minutes % 60 == 0
+                ? "\(minutes / 60) Stunden"
+                : "\((Double(minutes) / 60).formatted(.number.precision(.fractionLength(1)))) Stunden"
+        }
+    }
+
+    func error(for fields: String...) -> String? {
+        guard let errorField, fields.contains(errorField) else { return nil }
+        return error
+    }
+
+    /// Fehler ohne passendes Feld stehen oben.
+    var generalError: String? {
+        let known = ["activity", "title", "description", "starts_at", "duration_min",
+                     "max_participants", "min_participants"]
+        guard let error else { return nil }
+        if let errorField, known.contains(errorField) { return nil }
+        return error
+    }
+
+    func loadActivities() async {
+        guard all.isEmpty else { return }
+        do {
+            let response: ActivitiesResponse = try await client.get("/api/v1/activities?place_id=\(placeID)")
+            suggested = response.suggested
+            all = response.all
+            if activityChoice.isEmpty, !isEditing, let first = suggested.first {
+                activityChoice = first.label
+            }
+            // Aeltere Termine speichern manchmal den Schluessel statt des Namens
+            if let byKey = response.all.first(where: { $0.key == activityChoice }) {
+                activityChoice = byKey.label
+            }
+            if isEditing, activityChoice != Self.customTag,
+               !response.all.contains(where: { $0.label == activityChoice }) {
+                customActivity = activityChoice
+                activityChoice = Self.customTag
+            }
+        } catch {
+            // Ohne Liste geht es mit eigener Eingabe weiter
+            if activityChoice.isEmpty { activityChoice = Self.customTag }
+        }
+    }
+
+    func draft(force: Bool = false) -> EventDraft {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
+        return EventDraft(
+            placeID: isEditing ? nil : placeID,
+            activity: activity,
+            title: trimmedTitle.isEmpty ? nil : trimmedTitle,
+            description: trimmedDetails.isEmpty ? nil : trimmedDetails,
+            startsAt: startsAt,
+            durationMin: durationMin,
+            maxParticipants: limitMax ? maxParticipants : nil,
+            minParticipants: limitMin ? minParticipants : nil,
+            force: isEditing ? nil : force
+        )
+    }
+
+    /// Speichert. Gibt den Termin zurueck, oder nil bei Fehler oder Konflikt.
+    func save(force: Bool = false) async -> EventDetail? {
+        guard canSave else { return nil }
+        busy = true
+        defer { busy = false }
+        error = nil
+        errorField = nil
+        do {
+            let saved: EventDetail
+            switch mode {
+            case .create:
+                saved = try await client.post("/api/v1/events", body: draft(force: force))
+            case .edit(let event):
+                saved = try await client.patch("/api/v1/events/\(event.id)", body: draft())
+            }
+            conflicts = []
+            return saved
+        } catch APIError.conflict(_, let events) {
+            conflicts = events
+            return nil
+        } catch {
+            self.error = error.localizedDescription
+            errorField = (error as? APIError)?.field
+            return nil
+        }
+    }
+
+    private func fill(from event: EventDetail) {
+        activityChoice = event.activity
+        title = event.customTitle ?? ""
+        details = event.description ?? ""
+        startsAt = event.startsAt
+        durationMin = event.durationMin
+        if let max = event.maxParticipants {
+            limitMax = true
+            maxParticipants = max
+        }
+        if let min = event.minParticipants {
+            limitMin = true
+            minParticipants = min
+        }
+    }
+}

@@ -7,6 +7,9 @@ name: App
 
 options:
   bundleIdPrefix: de.lucalauria
+  # Die App ist deutsch. Ohne das zeigt iOS Wochentage und Systemknoepfe
+  # ("Cancel") auf Englisch, auch auf einem deutschen iPhone.
+  developmentLanguage: de
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -41,6 +44,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         APIBaseURL: $(API_BASE_URL)
@@ -68,6 +73,19 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 
+  # Bedient die App im Simulator gegen den lokalen Server (npm run dev ohne
+  # SMTP_URL). Eigenes Schema, damit die Pruefung auf GitHub sie nicht faehrt.
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AppUITests
+    dependencies:
+      - target: App
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   App:
     build:
@@ -77,3 +95,11 @@ schemes:
     test:
       targets:
         - AppTests
+  AppUITests:
+    build:
+      targets:
+        App: all
+        AppUITests: [test]
+    test:
+      targets:
+        - AppUITests

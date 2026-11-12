@@ -19,7 +19,7 @@ struct ContentView: View {
                 .tabItem { Label("Termine", systemImage: "calendar") }
                 .tag(AppTab.events)
 
-            CreateView(showMap: { tab = .map })
+            CreateView()
                 .tabItem { Label("Neu", systemImage: "plus.circle.fill") }
                 .tag(AppTab.create)
 
@@ -33,4 +33,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+        .environment(Session())
 }

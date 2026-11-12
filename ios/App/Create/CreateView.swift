@@ -1,38 +1,58 @@
 import SwiftUI
 
-/// Tab "Neu": Termin anlegen. Das Formular kommt mit Scheibe 3,
-/// bis dahin erklaert der Tab den Weg und fuehrt zur Karte.
+/// Tab "Neu": Ort auf der Karte antippen, Formular ausfuellen, fertig.
 struct CreateView: View {
-    let showMap: () -> Void
+    @Environment(Session.self) private var session
+    @State private var picked: PlacePin?
+    @State private var waitingForLogin: PlacePin?
+    @State private var showLogin = false
+    @State private var path: [Route] = []
+    @State private var pendingEventID: String?
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 24) {
-                Image(systemName: "figure.run.circle.fill")
-                    .font(.system(size: 72))
-                    .foregroundStyle(.orange)
-
-                VStack(spacing: 8) {
-                    Text("Termin anlegen").font(.title2.bold())
-                    Text("Such dir auf der Karte einen Sportplatz aus und leg dort einen Termin an. Andere sehen ihn und können zusagen.")
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+        NavigationStack(path: $path) {
+            PlacesMap(onSelect: pick)
+                .safeAreaInset(edge: .top) {
+                    Label("Tippe auf den Ort, an dem ihr euch trefft.", systemImage: "hand.tap")
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("create.hint")
                 }
-
-                Button(action: showMap) {
-                    Label("Ort auf der Karte wählen", systemImage: "map")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-
-                Text("Das Formular zum Anlegen kommt in der nächsten Version.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .navigationTitle("Neuer Termin")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .appDestinations()
+        }
+        .loginSheet(isPresented: $showLogin, reason: "Melde dich an, um einen Termin anzulegen.") {
+            picked = waitingForLogin
+            waitingForLogin = nil
+        }
+        .sheet(item: $picked, onDismiss: {
+            if let id = pendingEventID {
+                pendingEventID = nil
+                path.append(.event(id))
             }
-            .padding(24)
-            .navigationTitle("Neu")
-            .navigationBarTitleDisplayMode(.inline)
+        }) { pin in
+            EventFormView(
+                mode: .create(placeID: pin.id, placeName: pin.name),
+                onOpenEvent: { pendingEventID = $0 },
+                onSaved: { saved in
+                    pendingEventID = saved.id
+                    session.didChange()
+                }
+            )
+        }
+    }
+
+    private func pick(_ pin: PlacePin) {
+        if session.isSignedIn {
+            picked = pin
+        } else {
+            waitingForLogin = pin
+            showLogin = true
         }
     }
 }

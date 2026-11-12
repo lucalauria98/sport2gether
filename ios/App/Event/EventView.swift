@@ -1,8 +1,15 @@
 import SwiftUI
 
-/// Terminseite. Nur Anzeige, Zusagen kommen in einer spaeteren Scheibe.
+/// Terminseite: alles zum Termin, unten der Knopf zum Zusagen.
 struct EventView: View {
+    @Environment(Session.self) private var session
     @State private var model: EventModel
+    @State private var showLogin = false
+    @State private var showEdit = false
+    @State private var report: ReportTarget?
+    @State private var confirmLeave = false
+    @State private var confirmCancel = false
+    @State private var cancelReason = ""
 
     init(eventID: String) {
         _model = State(initialValue: EventModel(id: eventID))
@@ -18,37 +25,49 @@ struct EventView: View {
             case .failed(let message):
                 MessageView(text: message) { Task { await model.load() } }
             case .loaded(let event):
-                EventContent(event: event)
+                content(event)
             }
         }
         .navigationTitle("Termin")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await model.load() }
-    }
-}
-
-private struct EventContent: View {
-    let event: EventDetail
-
-    var body: some View {
-        List {
-            Section {
-                if event.isCancelled {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label("Abgesagt", systemImage: "xmark.circle.fill")
-                            .font(.headline).foregroundStyle(.red)
-                        if let reason = event.cancelReason { Text(reason) }
+        .toolbar {
+            if let event = model.event {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Termin melden", systemImage: "flag") {
+                            report = .event(id: event.id, title: event.title)
+                        }
+                    } label: {
+                        Label("Mehr", systemImage: "ellipsis.circle")
                     }
+                    .accessibilityIdentifier("event.more")
                 }
-                Text(event.title).font(.title2.bold())
-                LabeledContent("Aktivität", value: event.activityLabel)
-                LabeledContent("Beginn", value: event.startsAt.formatted(date: .complete, time: .shortened))
-                LabeledContent("Dauer", value: "\(event.durationMin) Minuten")
-                if let description = event.description { Text(description) }
             }
+        }
+        .task(id: session.changes) { await model.load() }
+        .loginSheet(isPresented: $showLogin, reason: "Melde dich an, um zuzusagen.") {
+            Task { await join() }
+        }
+        .sheet(isPresented: $showEdit) {
+            if let event = model.event {
+                EventFormView(mode: .edit(event)) { updated in
+                    model.replace(with: updated)
+                    session.didChange()
+                }
+            }
+        }
+        .sheet(item: $report) { target in
+            ReportView(target: target)
+        }
+    }
+
+    private func content(_ event: EventDetail) -> some View {
+        List {
+            EventInfoSection(event: event)
 
             Section("Teilnehmer") {
                 LabeledContent("Zusagen", value: Participation.text(going: event.going, max: event.maxParticipants))
+                    .accessibilityIdentifier("event.going")
                 if let min = event.minParticipants {
                     LabeledContent("Wunschzahl", value: "\(min)")
                 }
@@ -57,10 +76,229 @@ private struct EventContent: View {
                 }
             }
 
-            Section("Ort") {
-                Text(event.place.name)
-                RouteButton(name: event.place.name, lat: event.place.lat, lon: event.place.lon)
+            participantsSection(event)
+
+            if event.canEdit && event.isOpen {
+                Section {
+                    Button("Termin bearbeiten", systemImage: "pencil") { showEdit = true }
+                        .accessibilityIdentifier("event.edit")
+                    Button("Termin absagen", systemImage: "xmark.circle", role: .destructive) {
+                        cancelReason = ""
+                        confirmCancel = true
+                    }
+                    .accessibilityIdentifier("event.cancel")
+                } header: {
+                    Text("Dein Termin")
+                } footer: {
+                    Text("Wer zugesagt hat oder wartet, bekommt bei einer neuen Zeit oder einer Absage eine Nachricht.")
+                }
             }
+        }
+        .refreshable { await model.load() }
+        .safeAreaInset(edge: .bottom) { actionBar(event) }
+        .confirmationDialog("Wirklich absagen?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button(event.isWaiting ? "Von der Warteliste gehen" : "Absagen", role: .destructive) {
+                Task { if await model.leave() { session.didChange() } }
+            }
+            .accessibilityIdentifier("event.confirmLeave")
+        } message: {
+            Text(event.isWaiting
+                 ? "Dein Platz auf der Warteliste geht dann an den Nächsten."
+                 : "Wer auf der Warteliste steht, rückt dann automatisch nach.")
+        }
+        .alert("Termin absagen?", isPresented: $confirmCancel) {
+            TextField("Grund (freiwillig)", text: $cancelReason)
+            Button("Absagen", role: .destructive) {
+                Task { if await model.cancel(reason: cancelReason) { session.didChange() } }
+            }
+            Button("Zurück", role: .cancel) {}
+        } message: {
+            Text("Alle, die zugesagt haben oder warten, bekommen eine Nachricht. Der Termin bleibt als abgesagt sichtbar.")
+        }
+    }
+
+    @ViewBuilder
+    private func participantsSection(_ event: EventDetail) -> some View {
+        if event.signedIn {
+            let going = event.participants.filter { !$0.isWaiting }
+            let waiting = event.participants.filter(\.isWaiting)
+            Section("Wer dabei ist") {
+                if going.isEmpty {
+                    Text("Noch niemand.").foregroundStyle(.secondary)
+                }
+                ForEach(going) { participantRow($0) }
+            }
+            if !waiting.isEmpty {
+                Section("Warteliste") {
+                    ForEach(waiting) { participantRow($0) }
+                }
+            }
+        } else if !event.isCancelled {
+            Section {
+                Text("Wer dabei ist, siehst du nach der Anmeldung.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func participantRow(_ person: Participant) -> some View {
+        let isMe = person.id == session.me?.id
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(isMe ? "\(person.name) (du)" : person.name)
+            if let message = person.message {
+                Text(message).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .contextMenu {
+            if !isMe {
+                Button("\(person.name) melden", systemImage: "flag") {
+                    report = .user(id: person.id, name: person.name)
+                }
+            }
+        }
+    }
+
+    // MARK: Leiste unten
+
+    @ViewBuilder
+    private func actionBar(_ event: EventDetail) -> some View {
+        if !event.isCancelled {
+            VStack(spacing: 8) {
+                if let error = model.actionError {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("event.actionError")
+                }
+                actionContent(event)
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
+    }
+
+    @ViewBuilder
+    private func actionContent(_ event: EventDetail) -> some View {
+        if event.ended {
+            Text("Dieser Termin ist vorbei.")
+                .foregroundStyle(.secondary)
+        } else if event.isGoing {
+            HStack {
+                Label(event.canEdit ? "Dein Termin, du bist dabei" : "Du bist dabei", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(.green)
+                    .accessibilityIdentifier("event.going.me")
+                Spacer()
+                if !event.canEdit {
+                    Button("Absagen") { confirmLeave = true }
+                        .buttonStyle(.bordered)
+                        .disabled(model.busy)
+                        .accessibilityIdentifier("event.leave")
+                }
+            }
+        } else if event.isWaiting {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label(waitingTitle(event), systemImage: "hourglass")
+                        .font(.headline)
+                        .foregroundStyle(.orange)
+                        .accessibilityIdentifier("event.waiting.me")
+                    Spacer()
+                    Button("Verlassen") { confirmLeave = true }
+                        .buttonStyle(.bordered)
+                        .disabled(model.busy)
+                        .accessibilityIdentifier("event.leave")
+                }
+                Text("Der Termin ist voll. Sagt jemand ab, rückst du automatisch nach und bekommst eine Nachricht.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            VStack(spacing: 6) {
+                Button {
+                    Task { await join() }
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text(event.isFull ? "Auf die Warteliste" : "Zusagen").font(.headline)
+                        if model.busy { ProgressView().padding(.leading, 8) }
+                        Spacer()
+                    }
+                    .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.busy)
+                .accessibilityIdentifier("event.join")
+
+                if event.isFull {
+                    Text("Der Termin ist voll. Du rückst automatisch nach, wenn jemand absagt.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+        }
+    }
+
+    private func waitingTitle(_ event: EventDetail) -> String {
+        if let position = event.waitingPosition(of: session.me?.id) {
+            return "Warteliste, Platz \(position)"
+        }
+        return "Du stehst auf der Warteliste"
+    }
+
+    private func join() async {
+        guard session.isSignedIn else {
+            showLogin = true
+            return
+        }
+        if await model.join() { session.didChange() }
+    }
+}
+
+/// Oberer Teil der Terminseite.
+private struct EventInfoSection: View {
+    let event: EventDetail
+
+    var body: some View {
+        Section {
+            if event.isCancelled {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Abgesagt", systemImage: "xmark.circle.fill")
+                        .font(.headline).foregroundStyle(.red)
+                        .accessibilityIdentifier("event.cancelled")
+                    if let reason = event.cancelReason { Text(reason) }
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(event.title).font(.title2.bold())
+                    .accessibilityIdentifier("event.title")
+                if event.title != event.activityLabel {
+                    Text(event.activityLabel).foregroundStyle(.secondary)
+                }
+            }
+            Label {
+                VStack(alignment: .leading) {
+                    Text(EventTime.day(event.startsAt))
+                    Text(EventTime.range(event.startsAt, event.endsAt))
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "calendar")
+            }
+            NavigationLink(value: Route.place(id: event.place.id, name: event.place.name)) {
+                Label(event.place.name, systemImage: "mappin.and.ellipse")
+            }
+            RouteButton(name: event.place.name, lat: event.place.lat, lon: event.place.lon)
+            if let description = event.description {
+                Text(description)
+            }
+            Label("Angelegt von \(event.creator.name)", systemImage: "person")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 }

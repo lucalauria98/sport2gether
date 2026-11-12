@@ -14,12 +14,50 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
     let going: Int
     let maxParticipants: Int?
     let place: PlaceRef
+    var status: String = "active"
+    /// Nur bei "Meine Termine": in, waiting oder nil
+    var myStatus: String? = nil
+    /// Nur bei "Meine Termine": selbst angelegt
+    var isMine: Bool? = nil
+
+    var isCancelled: Bool { status == "cancelled" }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, going, place
+        case id, title, going, place, status
         case activityLabel = "activity_label"
         case startsAt = "starts_at"
         case maxParticipants = "max_participants"
+        case myStatus = "my_status"
+        case isMine = "is_mine"
+    }
+
+    init(id: String, title: String, activityLabel: String, startsAt: Date, going: Int,
+         maxParticipants: Int?, place: PlaceRef, status: String = "active",
+         myStatus: String? = nil, isMine: Bool? = nil) {
+        self.id = id
+        self.title = title
+        self.activityLabel = activityLabel
+        self.startsAt = startsAt
+        self.going = going
+        self.maxParticipants = maxParticipants
+        self.place = place
+        self.status = status
+        self.myStatus = myStatus
+        self.isMine = isMine
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        activityLabel = try c.decode(String.self, forKey: .activityLabel)
+        startsAt = try c.decode(Date.self, forKey: .startsAt)
+        going = try c.decode(Int.self, forKey: .going)
+        maxParticipants = try c.decodeIfPresent(Int.self, forKey: .maxParticipants)
+        place = try c.decode(PlaceRef.self, forKey: .place)
+        status = try c.decodeIfPresent(String.self, forKey: .status) ?? "active"
+        myStatus = try c.decodeIfPresent(String.self, forKey: .myStatus)
+        isMine = try c.decodeIfPresent(Bool.self, forKey: .isMine)
     }
 }
 
@@ -56,22 +94,49 @@ struct EventDay: Identifiable, Equatable {
     }
 }
 
+/// Welche Termine die Liste zeigt.
+enum EventsScope: String, CaseIterable, Identifiable {
+    case upcoming = "Demnächst"
+    case mine = "Meine"
+
+    var id: Self { self }
+
+    var path: String {
+        switch self {
+        case .upcoming: "/api/v1/events"
+        case .mine: "/api/v1/me/events"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class EventsListModel {
     var state: LoadState<[EventDay]> = .loading
+    let scope: EventsScope
     private let client: APIClient
+    private var loaded = false
 
-    init(client: APIClient = .shared) {
+    init(scope: EventsScope = .upcoming, client: APIClient = .shared) {
+        self.scope = scope
         self.client = client
     }
 
+    /// Laedt neu. Ist schon etwas da, bleibt es stehen, bis die Antwort kommt.
     func load() async {
+        if !loaded { state = .loading }
         do {
-            let list: EventList = try await client.get("/api/v1/events")
+            let list: EventList = try await client.get(scope.path)
             state = .loaded(EventDay.group(list.events))
+            loaded = true
         } catch {
-            state = .from(error)
+            if !loaded { state = .from(error) }
         }
+    }
+
+    /// Nach dem Abmelden: Meine Termine vergessen.
+    func reset() {
+        loaded = false
+        state = .loading
     }
 }
