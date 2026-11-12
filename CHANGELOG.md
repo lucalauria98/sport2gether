@@ -18,6 +18,30 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   oben rechts und zeigt den Umkreis als Kreis. Tabs: In der Nähe, Meine
   Termine, Neu, Profil. Der Standort wird nur einmal bestimmt und auf etwa
   einen Kilometer gerundet.
+- **Regelmäßige Termine (E13)**: Beim Anlegen in der App lässt sich „Jede
+  Woche“ oder „Alle zwei Wochen“ wählen. Es stehen immer die nächsten zwei
+  Termine fest, jeder mit eigenen Zusagen und Warteliste, auch über die
+  Zeitumstellung zur gleichen Uhrzeit. Auf der Terminseite steht etwa „Jeden
+  Dienstag um 18:00“. Wer die Serie angelegt hat, kann einen einzelnen Termin
+  absagen oder die ganze Serie beenden; dann werden alle künftigen abgesagt und
+  die Zugesagten benachrichtigt. Sagt zweimal hintereinander niemand zu,
+  pausiert die Serie von selbst und lässt sich mit einem Tipp wieder starten.
+  Noch nicht: Erinnerung zwei Tage vorher, Ändern der ganzen Serie.
+- **iPhone-App: Ort suchen, Kalender, Sportarten suchen**: Im Tab „Neu“ gibt
+  es oben ein Suchfeld für Platz oder Straße, nahe Orte zuerst, die Karte bleibt
+  darunter. Jeder Termin lässt sich mit „In Kalender eintragen“ in den
+  iPhone-Kalender übernehmen. Die Auswahl der Aktivität und der
+  Lieblingssportarten hat ein Suchfeld („fuss“ findet Fußball); fehlt etwas,
+  lässt es sich im Termin trotzdem eintragen oder als neue Sportart vorschlagen.
+- **iPhone-App: Gegenden mit Karte und Reitern**: Beim Festlegen einer Gegend
+  zeigt eine Karte den Umkreis als Kreis, den größeren Umkreis für
+  Lieblingssportarten gestrichelt. Statt der Postleitzahl geht auch ein
+  Ortsname, auch im Ausland. Bei mehreren Gegenden wählt man auf der Startseite
+  oben die Gegend, die Entfernungen gelten dann von dort. Die Karte der
+  Startseite zeigt nur Orte mit Terminen im Umkreis, die grauen Punkte aller
+  Plätze gibt es nur noch beim Anlegen. In den Terminlisten stehen links Uhrzeit
+  und Aktivität, rechts die Überschrift; lange Ortsnamen werden gekürzt statt
+  umgebrochen.
 - **iPhone-App: Anmelden und Zusagen**: Auf der Terminseite steht unten groß
   „Zusagen“. Wer nicht angemeldet ist, gibt seine E-Mail-Adresse ein, bekommt
   einen sechsstelligen Code und tippt ihn ein (Einfügen aus der Mail geht). Neue

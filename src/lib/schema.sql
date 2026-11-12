@@ -275,6 +275,39 @@ alter table event add constraint event_creator_id_fkey
   foreign key (creator_id) references app_user(id) on delete set null;
 
 -- ---------------------------------------------------------------------------
+-- Serien (KONZEPT.md E13): "jeden Dienstag", "jeden zweiten Dienstag".
+--
+-- Die Serie ist die Vorlage. Sie erzeugt immer nur die naechsten zwei Termine,
+-- jeder ist ein normales Event mit eigener Zusagenliste. series_index zaehlt
+-- die Termine ab 0, damit ein einzeln verschobener Termin nicht doppelt
+-- entsteht. Die Uhrzeit gilt in time_zone, auch ueber die Zeitumstellung.
+-- ---------------------------------------------------------------------------
+create table if not exists series (
+  id                uuid primary key default gen_random_uuid(),
+  place_id          uuid not null references place(id) on delete cascade,
+  creator_id        uuid references app_user(id) on delete set null,
+  activity          text not null,
+  title             text,
+  description       text,
+  first_starts_at   timestamptz not null,
+  time_zone         text not null default 'Europe/Berlin',
+  interval_weeks    integer not null default 1 check (interval_weeks in (1, 2)),
+  duration_min      integer not null check (duration_min > 0),
+  max_participants  integer,
+  min_participants  integer,
+  status            text not null default 'active' check (status in ('active', 'paused', 'ended')),
+  -- Nach einer Selbstpause zaehlen nur Termine ab dem Neustart
+  resumed_at        timestamptz,
+  created_at        timestamptz not null default now()
+);
+create index if not exists series_status_idx on series(status);
+
+alter table event add column if not exists series_id uuid references series(id) on delete set null;
+alter table event add column if not exists series_index integer;
+create unique index if not exists event_series_index_idx on event(series_id, series_index)
+  where series_id is not null;
+
+-- ---------------------------------------------------------------------------
 -- Zusagen mit Warteliste (KONZEPT.md E12)
 --
 -- queued_at bestimmt die Reihenfolge. Wer absagt und spaeter wieder zusagt,

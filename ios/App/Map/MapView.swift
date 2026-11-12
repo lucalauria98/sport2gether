@@ -12,6 +12,9 @@ struct PlacesMap: View {
     )
 
     let areas: [Area]
+    /// Nur Orte mit kommenden Terminen in den Gegenden (Karte der Startseite).
+    /// Sonst alle Orte, zum Auswaehlen beim Anlegen.
+    let onlyWithEvents: Bool
     let onSelect: (PlacePin) -> Void
 
     @Environment(Session.self) private var session
@@ -20,11 +23,24 @@ struct PlacesMap: View {
     @State private var lastRegion: MKCoordinateRegion
 
     init(initialRegion: MKCoordinateRegion = Self.start, areas: [Area] = [],
-         onSelect: @escaping (PlacePin) -> Void) {
+         onlyWithEvents: Bool = false, onSelect: @escaping (PlacePin) -> Void) {
         self.areas = areas
+        self.onlyWithEvents = onlyWithEvents
         self.onSelect = onSelect
         _position = State(initialValue: .region(initialRegion))
         _lastRegion = State(initialValue: initialRegion)
+    }
+
+    /// Auf der Startseiten-Karte nur Orte mit Terminen im eigenen Umkreis.
+    private var visiblePins: [PlacePin] {
+        guard onlyWithEvents else { return model.pins }
+        return model.pins.filter { pin in
+            pin.hasEvents && areas.contains { area in
+                CLLocation(latitude: area.lat, longitude: area.lon)
+                    .distance(from: CLLocation(latitude: pin.lat, longitude: pin.lon))
+                    <= Double(area.maxRadiusKm * 1000)
+            }
+        }
     }
 
     var body: some View {
@@ -36,7 +52,7 @@ struct PlacesMap: View {
                         .foregroundStyle(.orange.opacity(0.07))
                         .stroke(.orange.opacity(0.6), lineWidth: 2)
                 }
-                ForEach(model.pins) { pin in
+                ForEach(visiblePins) { pin in
                     Annotation(pin.name, coordinate: pin.coordinate, anchor: .center) {
                         // 44 pt Tippflaeche, auch wenn der Punkt selbst klein ist
                         PinView(pin: pin)
@@ -54,12 +70,19 @@ struct PlacesMap: View {
             }
             .onMapCameraChange(frequency: .onEnd) { context in
                 lastRegion = context.region
+                model.eventsOnly = onlyWithEvents
                 model.load(region: context.region)
             }
             .onChange(of: session.changes) { model.load(region: lastRegion) }
 
             VStack(spacing: 8) {
                 StatusBanner(state: model.state, retry: { model.load(region: lastRegion) })
+                if onlyWithEvents, model.state == .ready, visiblePins.isEmpty {
+                    Text("Hier ist gerade nichts geplant.")
+                        .font(.footnote)
+                        .padding(10)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                }
                 Text("Kartendaten: OpenStreetMap")
                     .font(.caption2)
                     .padding(.horizontal, 8)

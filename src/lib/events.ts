@@ -20,6 +20,9 @@ export type EventRow = {
   status: 'active' | 'cancelled'
   cancel_reason: string | null
   created_at: Date
+  /** Teil einer Serie (E13), sonst leer */
+  series_id: string | null
+  series_index: number | null
 }
 
 export type EventWithPlace = EventRow & {

@@ -36,11 +36,14 @@ Wunsch über einen Knopf, sie ist nicht der Startbildschirm (E19).
 Link zur Datenschutzerklärung.
 
 **Drin seit dem 2026-11-12 (E19):** Gegenden mit Umkreis, Lieblingssportarten
-mit größerem Umkreis, Nachricht bei neuen Terminen in den Gegenden.
+mit größerem Umkreis, Nachricht bei neuen Terminen in den Gegenden. Dazu auf
+Wunsch des Nutzers: Serientermine nach E13 (ohne Erinnerung und ohne Ändern der
+ganzen Serie), Ortssuche beim Anlegen, Termin in den Kalender, Suche in den
+Aktivitäten mit Vorschlag für fehlende.
 
 **Nicht drin, auch wenn der Server es kann:** Orten folgen, Folgen, Kommentare,
-Posteingang in der App, Push, Serientermine, Ort eintragen, Ausstattung
-korrigieren, Profil mit Sportarten, Suche. Diese Liste wird während des MVP
+Posteingang in der App, Push, Ort eintragen, Ausstattung korrigieren, Profil mit
+Sportarten und Bild, allgemeine Suche nach Terminen. Diese Liste wird während des MVP
 **nicht geändert**, außer durch eine Entscheidung wie E19. Neues kommt in den
 Ideenspeicher der ROADMAP.md.
 
@@ -813,3 +816,4 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-09-04 | Version 0.5: E8 Abos und E6 Folgen umgesetzt, Posteingang statt E-Mail. Ausstattung durch Menschen korrigierbar, Import respektiert das. |
 | 2026-11-12 | E18: iPhone-App jetzt, gebaut in senkrechten Scheiben. MVP der App in Abschnitt 1.1 eingefroren. |
 | 2026-11-12 | E19: Die App beginnt mit der eigenen Gegend und Umkreis statt mit der Karte. 1.1 um Gegenden und Nachrichten erweitert. |
+| 2026-11-12 | 1.1 erweitert: Serientermine (E13, erster Teil), Ortssuche beim Anlegen, Kalender, Aktivitäten suchen und vorschlagen. |

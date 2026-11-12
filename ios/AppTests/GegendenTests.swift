@@ -137,12 +137,12 @@ struct GegendenTests {
 
     @Test func ersatzFuerDieOrtssuche() async throws {
         let finder = FakePlaceFinder()
-        let place = try await finder.postalCode("42697")
+        let place = try await finder.search("42697")
         #expect(place.name == "Solingen-Ohligs")
-        await #expect(throws: PlaceFinderError.self) { try await finder.postalCode("00000") }
+        await #expect(throws: PlaceFinderError.self) { try await finder.search("00000") }
     }
 
-    @Test func postleitzahlMussFuenfZiffernHaben() async {
-        await #expect(throws: PlaceFinderError.self) { try await DevicePlaceFinder().postalCode("123") }
+    @Test func zuKurzeSucheFindetNichts() async {
+        await #expect(throws: PlaceFinderError.self) { try await DevicePlaceFinder().search("1") }
     }
 }

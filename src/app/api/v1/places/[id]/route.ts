@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { maybeRefreshSeries } from '@/lib/series'
 import { getPlace } from '@/lib/places'
 import { upcomingAtPlace } from '@/lib/events'
 import { UUID_RE, accessInfo, apiError, eventSummary, featureList } from '@/lib/api-v1'
@@ -11,6 +12,7 @@ export async function GET(_request: Request, { params }: Ctx) {
   const place = UUID_RE.test(id) ? await getPlace(id) : null
   if (!place) return apiError('Diesen Ort gibt es nicht mehr.', 404)
 
+  maybeRefreshSeries()
   const upcoming = await upcomingAtPlace(place.id)
   const events = await Promise.all(upcoming.map(eventSummary))
 

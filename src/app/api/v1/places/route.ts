@@ -2,14 +2,21 @@ import { NextResponse } from 'next/server'
 import { placesInBBox } from '@/lib/places'
 import { MAX_PLACES, apiError, parseBBox } from '@/lib/api-v1'
 
-/** Orte im Kartenausschnitt, nur oeffentlich zugaengliche (wie die Webkarte). */
+/**
+ * Orte im Kartenausschnitt, nur oeffentlich zugaengliche (wie die Webkarte).
+ * Mit events=1 nur Orte mit kommenden Terminen, dann jeder Zugang: Ein Termin
+ * am Vereinsplatz steht auch in der Liste "In deiner Naehe".
+ */
 export async function GET(request: Request) {
-  const box = parseBBox(new URL(request.url).searchParams.get('bbox'))
+  const params = new URL(request.url).searchParams
+  const box = parseBBox(params.get('bbox'))
   if (!box.ok) return apiError(box.message, box.status)
+  const eventsOnly = params.get('events') === '1'
 
-  const places = await placesInBBox(box.west, box.south, box.east, box.north, [], MAX_PLACES, [
-    'public',
-  ])
+  const found = await placesInBBox(
+    box.west, box.south, box.east, box.north, [], MAX_PLACES, eventsOnly ? [] : ['public'],
+  )
+  const places = eventsOnly ? found.filter((p) => (p.upcoming ?? 0) > 0) : found
   return NextResponse.json({
     places: places.map((p) => ({
       id: p.id,
@@ -19,6 +26,6 @@ export async function GET(request: Request) {
       features: p.features,
       upcoming: p.upcoming ?? 0,
     })),
-    truncated: places.length >= MAX_PLACES,
+    truncated: found.length >= MAX_PLACES,
   })
 }

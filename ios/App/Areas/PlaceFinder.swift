@@ -9,14 +9,14 @@ struct FoundPlace: Equatable, Sendable {
 }
 
 enum PlaceFinderError: LocalizedError {
-    case unknownPostalCode
+    case notFound
     case locationDenied
     case locationUnavailable
 
     var errorDescription: String? {
         switch self {
-        case .unknownPostalCode:
-            "Diese Postleitzahl haben wir nicht gefunden."
+        case .notFound:
+            "Diesen Ort haben wir nicht gefunden. Versuch es mit der Postleitzahl oder dem Namen der Stadt."
         case .locationDenied:
             "Die App darf deinen Standort nicht verwenden. Gib stattdessen deine Postleitzahl ein oder erlaube es in den Einstellungen."
         case .locationUnavailable:
@@ -25,24 +25,25 @@ enum PlaceFinderError: LocalizedError {
     }
 }
 
-/// Sucht einen Ort per Postleitzahl oder einmalig ueber den Standort.
+/// Sucht einen Ort per Postleitzahl oder Name, oder einmalig ueber den Standort.
 protocol PlaceFinder: Sendable {
-    func postalCode(_ code: String) async throws -> FoundPlace
+    func search(_ text: String) async throws -> FoundPlace
     func currentLocation() async throws -> FoundPlace
 }
 
 /// Ueber Apples Dienste auf dem Geraet. Nichts davon geht an unseren Server,
 /// gespeichert wird nur der gerundete Punkt der Gegend (L4).
 struct DevicePlaceFinder: PlaceFinder {
-    func postalCode(_ code: String) async throws -> FoundPlace {
-        let trimmed = code.trimmingCharacters(in: .whitespaces)
-        guard trimmed.count == 5, trimmed.allSatisfy(\.isNumber) else {
-            throw PlaceFinderError.unknownPostalCode
-        }
-        let marks = try? await CLGeocoder().geocodeAddressString("\(trimmed), Deutschland")
-        guard let mark = marks?.first(where: { $0.postalCode == trimmed }) ?? marks?.first,
-              let location = mark.location
-        else { throw PlaceFinderError.unknownPostalCode }
+    /// Fuenf Ziffern gelten als deutsche Postleitzahl, alles andere als Ortsname,
+    /// auch im Ausland ("Maspalomas").
+    func search(_ text: String) async throws -> FoundPlace {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 2 else { throw PlaceFinderError.notFound }
+        let isPostalCode = trimmed.count == 5 && trimmed.allSatisfy(\.isNumber)
+        let query = isPostalCode ? "\(trimmed), Deutschland" : trimmed
+        let marks = try? await CLGeocoder().geocodeAddressString(query)
+        let mark = isPostalCode ? (marks?.first { $0.postalCode == trimmed } ?? marks?.first) : marks?.first
+        guard let mark, let location = mark.location else { throw PlaceFinderError.notFound }
         return FoundPlace(
             name: Self.name(of: mark) ?? trimmed,
             lat: Area.round(location.coordinate.latitude),
@@ -117,11 +118,12 @@ final class OneTimeLocation: NSObject, CLLocationManagerDelegate {
 
 /// Fuer UI-Tests: Solingen-Ohligs ohne Netz und ohne Rueckfrage.
 struct FakePlaceFinder: PlaceFinder {
-    func postalCode(_ code: String) async throws -> FoundPlace {
-        switch code {
+    func search(_ text: String) async throws -> FoundPlace {
+        switch text {
         case "42697": FoundPlace(name: "Solingen-Ohligs", lat: 51.17, lon: 7.01)
         case "42651": FoundPlace(name: "Solingen-Mitte", lat: 51.17, lon: 7.08)
-        default: throw PlaceFinderError.unknownPostalCode
+        case "Maspalomas": FoundPlace(name: "Maspalomas", lat: 27.76, lon: -15.59)
+        default: throw PlaceFinderError.notFound
         }
     }
 

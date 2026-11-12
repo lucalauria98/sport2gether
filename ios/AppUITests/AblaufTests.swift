@@ -47,9 +47,11 @@ final class AblaufTests: XCTestCase {
         let waiting = element("event.waiting.me")
         XCTAssertTrue(waitForAny([going, waiting], timeout: 10), "Nach der Anmeldung nicht dabei")
         snapshot("2-dabei")
-        XCTAssertTrue(app.staticTexts["Uli Test (du)"].exists, "Eigener Name fehlt in der Liste")
+        let me = app.staticTexts["Uli Test (du)"]
+        scrollUntilVisible(me)
+        XCTAssertTrue(me.exists, "Eigener Name fehlt in der Liste")
 
-        element("event.leave").tap()
+        app.buttons["event.leave"].firstMatch.tap()
         confirm("event.confirmLeave")
         XCTAssertTrue(element("event.join").waitForExistence(timeout: 10), "Nach dem Absagen kein Zusagen-Knopf")
 
@@ -64,17 +66,28 @@ final class AblaufTests: XCTestCase {
         start()
         app.tabBars.buttons["Neu"].tap()
         XCTAssertTrue(element("create.hint").waitForExistence(timeout: 5))
-        tapSomePin()
+        // Ort suchen statt auf der Karte tippen
+        let placeSearch = app.searchFields.firstMatch
+        placeSearch.tap()
+        placeSearch.typeText("Bolzplatz")
+        let hit = app.buttons["search.hit"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "Keine Treffer fuer Bolzplatz")
+        snapshot("3a-ortssuche")
+        hit.tap()
         signIn(name: "Ana Test")
 
         let save = app.buttons["form.save"]
         XCTAssertTrue(save.waitForExistence(timeout: 10), "Formular kam nicht")
         snapshot("4-formular")
         let title = "UI-Test \(Int.random(in: 1000...9999))"
-        chooseOwnActivity("Frisbee")
+        chooseOwnActivity("Kubb")
+        // Jede Woche (E13)
+        app.buttons["form.repeat"].tap()
+        app.buttons["Jede Woche"].tap()
         let titleField = app.textFields["form.title"]
+        app.swipeUp()
         titleField.tap()
-        titleField.typeText(title)
+        titleField.typeText(title + "\n")
         save.tap()
 
         // Ueberschneidung: trotzdem anlegen
@@ -83,18 +96,31 @@ final class AblaufTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), "Neuer Termin nicht zu sehen")
         XCTAssertTrue(element("event.going.me").exists, "Wer anlegt, ist nicht dabei")
+        XCTAssertTrue(element("event.series").exists, "Serie nicht zu sehen")
         snapshot("5-angelegt")
+
+        // In den Kalender: Apples Fenster kommt ausgefuellt
+        element("event.calendar").tap()
+        let calendarTitle = app.textFields.matching(NSPredicate(format: "value CONTAINS 'UI-Test'")).firstMatch
+        XCTAssertTrue(calendarTitle.waitForExistence(timeout: 10), "Kalenderfenster kam nicht")
+        snapshot("5a-kalender")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let discard = app.buttons["Änderungen verwerfen"]
+        if discard.waitForExistence(timeout: 2) { discard.tap() }
 
         // Bearbeiten: Ueberschrift aendern
         scrollTo("event.edit").tap()
         let editTitle = app.textFields["form.title"]
         XCTAssertTrue(editTitle.waitForExistence(timeout: 5))
+        app.swipeUp()
         editTitle.tap()
-        editTitle.typeText(" neu")
+        editTitle.typeText(" neu\n")
         app.buttons["form.save"].tap()
-        XCTAssertTrue(app.staticTexts["\(title) neu"].waitForExistence(timeout: 10), "Aenderung nicht zu sehen")
+        let changed = app.staticTexts["\(title) neu"]
+        for _ in 0..<4 where !changed.waitForExistence(timeout: 2) { app.swipeDown() }
+        XCTAssertTrue(changed.exists, "Aenderung nicht zu sehen")
 
-        // Absagen mit Grund
+        // Nur diesen Termin absagen, mit Grund
         scrollTo("event.cancel").tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -104,6 +130,11 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(element("event.cancelled").waitForExistence(timeout: 10), "Nicht als abgesagt markiert")
         snapshot("6-abgesagt")
 
+        // Dann die ganze Serie beenden
+        scrollTo("event.endSeries").tap()
+        confirm("event.confirmEndSeries")
+        XCTAssertTrue(scrollTo("event.seriesEnded").waitForExistence(timeout: 10), "Serie nicht beendet")
+        snapshot("6b-serie-beendet")
         // Melden
         element("event.more").tap()
         app.buttons["Termin melden"].tap()
@@ -113,7 +144,7 @@ final class AblaufTests: XCTestCase {
 
         // Meine Termine zeigt den abgesagten Termin
         app.tabBars.buttons["Meine Termine"].tap()
-        XCTAssertTrue(app.staticTexts["\(title) neu"].waitForExistence(timeout: 10), "Fehlt in Meine Termine")
+        XCTAssertTrue(app.staticTexts["\(title) neu"].firstMatch.waitForExistence(timeout: 10), "Fehlt in Meine Termine")
         snapshot("7-meine")
 
         app.tabBars.buttons["Profil"].tap()
@@ -163,6 +194,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(place.label.contains("Solingen-Ohligs") || app.staticTexts["Solingen-Ohligs"].exists,
                       "Falscher Ort: \(place.label)")
         app.buttons["10 km"].tap()
+        XCTAssertTrue(element("area.map").exists, "Karte mit Umkreis fehlt")
         snapshot("e2-umkreis")
         app.buttons["area.save"].tap()
 
@@ -184,18 +216,36 @@ final class AblaufTests: XCTestCase {
         let label = app.textFields["area.label"]
         XCTAssertTrue(label.waitForExistence(timeout: 5))
         label.tap()
-        label.typeText(XCUIKeyboardKey.delete.rawValue.repeating(20) + "Arbeit")
+        label.typeText(XCUIKeyboardKey.delete.rawValue.repeating(20) + "Arbeit\n")
         app.buttons["2 km"].tap()
         element("area.favorites").tap()
+        let sportSearch = app.searchFields.firstMatch
+        XCTAssertTrue(sportSearch.waitForExistence(timeout: 10), "Sportarten kamen nicht")
+        sportSearch.tap()
+        sportSearch.typeText("Kubb")
+        app.buttons["sport.suggest"].tap()
+        XCTAssertTrue(element("sport.suggested").waitForExistence(timeout: 10), "Vorschlag nicht angekommen")
+        snapshot("e3a-vorschlag")
+        app.buttons["Text löschen"].firstMatch.tap()
+        sportSearch.typeText("Fuß")
         let football = app.buttons["sport.fussball"]
-        XCTAssertTrue(football.waitForExistence(timeout: 10), "Sportarten kamen nicht")
+        XCTAssertTrue(football.waitForExistence(timeout: 10), "Suche findet Fußball nicht")
         football.tap()
+        app.buttons["Schließen"].firstMatch.tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         snapshot("e4-zweite-gegend")
         scrollTo("area.save").tap()
         XCTAssertTrue(app.staticTexts["Arbeit"].waitForExistence(timeout: 5), "Zweite Gegend fehlt")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fußball bis'")).firstMatch.exists)
         snapshot("e5-gegenden")
+
+        // Startseite: Reiter je Gegend, Entfernung gilt fuer die gewaehlte
+        app.tabBars.buttons["In der Nähe"].tap()
+        let work = app.buttons["nearby.area.Arbeit"]
+        XCTAssertTrue(work.waitForExistence(timeout: 5), "Kein Reiter fuer die zweite Gegend")
+        work.tap()
+        XCTAssertTrue(app.staticTexts["Entfernungen von Arbeit aus."].waitForExistence(timeout: 5))
+        snapshot("e6-reiter")
     }
 
     // MARK: Hilfen
@@ -235,14 +285,17 @@ final class AblaufTests: XCTestCase {
 
     private func chooseOwnActivity(_ text: String) {
         app.buttons["form.activity"].tap()
-        let other = app.buttons["activity.custom"]
-        XCTAssertTrue(other.waitForExistence(timeout: 5), "Auswahl der Aktivitaet kam nicht")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Auswahl der Aktivitaet kam nicht")
         snapshot("3-aktivitaet")
-        other.tap()
+        search.tap()
+        search.typeText(text)
+        let use = app.buttons["activity.useQuery"]
+        XCTAssertTrue(use.waitForExistence(timeout: 5), "Eigene Aktivitaet nicht angeboten")
+        use.tap()
         let field = app.textFields["form.customActivity"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "Feld fuer eigene Aktivitaet fehlt")
-        field.tap()
-        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text)
     }
 
     /// Tippt auf einen sichtbaren Ort auf der Karte.

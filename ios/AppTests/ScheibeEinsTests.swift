@@ -6,6 +6,8 @@ struct ScheibeEinsTests {
     @Test func ortsabfrageHatBboxInDerReihenfolgeWestSuedOstNord() {
         let path = PlacesQuery.path(west: 6.9, south: 51.1, east: 7.1, north: 51.2)
         #expect(path == "/api/v1/places?bbox=6.90000,51.10000,7.10000,51.20000")
+        #expect(PlacesQuery.path(west: 6.9, south: 51.1, east: 7.1, north: 51.2, eventsOnly: true)
+                .hasSuffix("&events=1"))
     }
 
     @Test func ortsdetailWirdGelesen() throws {

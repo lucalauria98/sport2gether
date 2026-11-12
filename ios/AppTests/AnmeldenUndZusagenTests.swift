@@ -14,6 +14,7 @@ struct AnmeldenUndZusagenTests {
      "place":{"id":"p1","name":"Bolz","lat":51.1,"lon":7.0},"creator":{"name":"Mira"},
      "going":2,"max_participants":2,"min_participants":null,"waiting":2,
      "status":"active","cancel_reason":null,"ended":false,"signed_in":true,
+     "series":{"id":"s1","interval_weeks":2,"status":"paused","label":"Jeden zweiten Dienstag um 18:00"},
      "my_status":"waiting","can_edit":false,
      "participants":[{"id":"u1","name":"Mira","status":"in","message":null},
                      {"id":"u2","name":"Ben","status":"in","message":"Komme später"},
@@ -31,6 +32,8 @@ struct AnmeldenUndZusagenTests {
         #expect(event.waitingPosition(of: "u4") == 2)
         #expect(event.waitingPosition(of: "u1") == nil)
         #expect(event.waitingPosition(of: nil) == nil)
+        #expect(event.series?.isPaused == true)
+        #expect(event.series?.label == "Jeden zweiten Dienstag um 18:00")
     }
 
     @Test func fehlerMitFeld() {

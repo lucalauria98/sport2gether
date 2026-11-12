@@ -27,6 +27,24 @@ struct TerminAnlegenTests {
         #expect(json["max_participants"] is NSNull)
         #expect(json["title"] is NSNull)
         #expect(json["force"] as? Bool == false)
+        #expect(json["repeat"] == nil, "Ohne Wiederholung kein Feld")
+    }
+
+    @Test func wiederholungGehtMit() throws {
+        let model = EventFormModel(mode: .create(placeID: "p1", placeName: "Bolz"))
+        model.activityChoice = "Fußball"
+        model.repetition = .biweekly
+        let json = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
+        #expect(json["repeat"] as? String == "biweekly")
+    }
+
+    @Test func aktivitaetenSuche() {
+        let list = [Activity(key: "fussball", label: "Fußball"), Activity(key: "tennis", label: "Tennis"),
+                    Activity(key: "tischtennis", label: "Tischtennis")]
+        #expect(EventFormModel.filter(list, "tennis").map(\.key) == ["tennis", "tischtennis"])
+        #expect(EventFormModel.filter(list, "fuss").map(\.key) == ["fussball"], "fuss findet Fußball")
+        #expect(EventFormModel.filter(list, "fuß").map(\.key) == ["fussball"])
+        #expect(EventFormModel.filter(list, " ").count == 3)
     }
 
     @Test func beimBearbeitenKeinOrtUndKeinForce() throws {

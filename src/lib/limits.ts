@@ -19,8 +19,10 @@ const COUNT_SQL: Record<LimitKind, string> = {
   place: `select count(*)::int as n from place
            where created_by = $1 and source = 'user'
              and created_at > now() - make_interval(hours => $2)`,
+  // Von einer Serie erzeugte Termine zaehlen nicht, nur der erste (E13).
   event: `select count(*)::int as n from event
-           where creator_id = $1 and created_at > now() - make_interval(hours => $2)`,
+           where creator_id = $1 and coalesce(series_index, 0) = 0
+             and created_at > now() - make_interval(hours => $2)`,
   // Geloeschte Kommentare zaehlen mit, sonst waere die Grenze umgehbar.
   comment: `select count(*)::int as n from comment
              where user_id = $1 and created_at > now() - make_interval(hours => $2)`,

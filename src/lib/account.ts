@@ -125,6 +125,9 @@ export async function deleteAccount(userId: string): Promise<boolean> {
   )
   for (const j of joined) await leaveEvent(j.event_id, userId)
 
+  // Eigene Serien enden, es entstehen keine neuen Termine mehr (E13).
+  await exec(`update series set status = 'ended' where creator_id = $1`, [userId])
+
   // Eigene kuenftige Termine absagen. Vorher die eigene Zusage loeschen,
   // damit die Person nicht selbst noch eine Absage-Mail bekommt.
   const own = await query<{ id: string }>(

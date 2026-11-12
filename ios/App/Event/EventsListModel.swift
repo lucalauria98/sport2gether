@@ -9,6 +9,7 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
 
     let id: String
     let title: String
+    var activity: String = ""
     let activityLabel: String
     let startsAt: Date
     let going: Int
@@ -25,7 +26,7 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
     var isCancelled: Bool { status == "cancelled" }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, going, place, status
+        case id, title, going, place, status, activity
         case activityLabel = "activity_label"
         case startsAt = "starts_at"
         case maxParticipants = "max_participants"
@@ -54,6 +55,7 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         title = try c.decode(String.self, forKey: .title)
+        activity = try c.decodeIfPresent(String.self, forKey: .activity) ?? ""
         activityLabel = try c.decode(String.self, forKey: .activityLabel)
         startsAt = try c.decode(Date.self, forKey: .startsAt)
         going = try c.decode(Int.self, forKey: .going)

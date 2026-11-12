@@ -9,6 +9,12 @@ struct NearbyView: View {
     @Environment(AreaStore.self) private var areas
     @State private var model = NearbyModel()
     @State private var showMap = false
+    @State private var selectedID: UUID?
+
+    /// Bei mehreren Gegenden die gewaehlte, sonst die einzige.
+    private var selected: Area? {
+        areas.areas.first { $0.id == selectedID } ?? areas.areas.first
+    }
 
     var body: some View {
         NavigationStack {
@@ -27,34 +33,44 @@ struct NearbyView: View {
                 .appDestinations()
                 .navigationDestination(for: AreasRoute.self) { _ in AreasView() }
         }
-        .task(id: reloadKey) { await model.load(areas: areas.areas) }
+        .task(id: reloadKey) { await model.load(areas: selected.map { [$0] } ?? []) }
         .fullScreenCover(isPresented: $showMap) {
-            AreaMapView()
+            AreaMapView(focus: selected)
         }
     }
 
     /// Neu laden nach jeder Aenderung an Terminen, Konto oder Gegenden.
     private var reloadKey: String {
-        "\(session.changes)-\(areas.areas.map(\.id.uuidString).joined())-\(areas.areas.map(\.summary).joined())"
+        "\(session.changes)-\(selected?.id.uuidString ?? "")-\(selected?.summary ?? "")-\(selected?.lat ?? 0)"
     }
 
     @ViewBuilder
     private var content: some View {
         List {
+            // Mehrere Gegenden: oben waehlen, die Entfernung gilt dann fuer diese
+            if areas.areas.count > 1 {
+                Section {
+                    AreaTabs(areas: areas.areas, selected: selected?.id) { selectedID = $0 }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 NavigationLink(value: AreasRoute()) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(areas.areas) { area in
-                            Label {
-                                Text("**\(area.label)**, \(area.summary)")
-                            } icon: {
-                                Image(systemName: "scope").foregroundStyle(.orange)
-                            }
-                            .font(.subheadline)
+                    if let area = selected {
+                        Label {
+                            Text(areas.areas.count > 1 ? "Umkreis \(area.summary)" : "**\(area.label)**, \(area.summary)")
+                        } icon: {
+                            Image(systemName: "scope").foregroundStyle(.orange)
                         }
+                        .font(.subheadline)
                     }
                 }
                 .accessibilityIdentifier("nearby.areas")
+            } footer: {
+                if areas.areas.count > 1, let area = selected {
+                    Text("Entfernungen von \(area.label) aus.")
+                }
             }
 
             switch model.state {
@@ -64,7 +80,7 @@ struct NearbyView: View {
                 EmptyView()
             case .failed(let message):
                 Section {
-                    MessageView(text: message) { Task { await model.load(areas: areas.areas) } }
+                    MessageView(text: message) { Task { await model.load(areas: selected.map { [$0] } ?? []) } }
                         .frame(maxWidth: .infinity)
                 }
             case .loaded(let days) where days.isEmpty:
@@ -89,7 +105,7 @@ struct NearbyView: View {
                 }
             }
         }
-        .refreshable { await model.load(areas: areas.areas) }
+        .refreshable { await model.load(areas: selected.map { [$0] } ?? []) }
     }
 }
 
@@ -118,6 +134,39 @@ final class NearbyModel {
             loaded = true
         } catch {
             if !loaded { state = .from(error) }
+        }
+    }
+}
+
+/// Reiter fuer die Gegenden, waagerecht scrollbar bei langen Namen.
+private struct AreaTabs: View {
+    let areas: [Area]
+    let selected: UUID?
+    let select: (UUID) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(areas) { area in
+                    let isSelected = area.id == selected
+                    Button {
+                        select(area.id)
+                    } label: {
+                        Text(area.label)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .foregroundStyle(isSelected ? Color.white : Color.primary)
+                            .background(isSelected ? Color.orange : Color(.secondarySystemGroupedBackground),
+                                        in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("nearby.area.\(area.label)")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
         }
     }
 }

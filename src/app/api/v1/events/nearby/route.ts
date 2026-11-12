@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { maybeRefreshSeries } from '@/lib/series'
 import { query } from '@/lib/db'
 import { eventsInAreas, parseAreas } from '@/lib/areas'
 import { apiError, apiUser, eventSummary, readJson } from '@/lib/api-v1'
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
   const parsed = parseAreas(body.areas)
   if (!parsed.ok) return apiError(parsed.error, 400, 'areas')
 
+  maybeRefreshSeries()
   const list = await eventsInAreas(parsed.areas)
   const user = await apiUser(request)
   const mine = new Map<string, string>()

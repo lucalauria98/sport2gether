@@ -16,6 +16,7 @@ import { checkLimit } from './limits'
 import { notify } from './notify'
 import { getPlace } from './places'
 import { formatFull } from './format'
+import { startSeries } from './series'
 
 /**
  * Termine anlegen und aendern. Webformular und App (/api/v1) laufen beide
@@ -147,6 +148,8 @@ export async function createEvent(
   placeId: string,
   raw: Record<string, unknown>,
   force: boolean,
+  /** 0 einmalig, 1 jede Woche, 2 jede zweite Woche (E13) */
+  repeatWeeks: 0 | 1 | 2 = 0,
 ): Promise<CreateResult> {
   const place = z.uuid().safeParse(placeId).success ? await getPlace(placeId) : null
   if (!place) return { ok: false, error: 'Diesen Ort gibt es nicht mehr.', field: 'place_id' }
@@ -185,6 +188,8 @@ export async function createEvent(
   )
 
   await joinEvent(row!.id, user.id, null)
+  // Serie: dieser Termin ist der erste, der naechste entsteht gleich mit
+  if (repeatWeeks > 0) await startSeries(row!.id, repeatWeeks as 1 | 2)
   // Abonnenten des Orts und des Umkreises sowie alle, die dem Ersteller
   // folgen, erfahren davon. Nur bei oeffentlichen Terminen.
   await fanOutNewEvent(row!.id)
@@ -194,7 +199,7 @@ export async function createEvent(
 
 /** Nur wer angelegt hat (oder ein Admin) darf aendern und absagen. */
 export function canManage(
-  ev: Pick<EventWithPlace, 'creator_id'>,
+  ev: { creator_id: string | null },
   user: { id: string; is_admin: boolean },
 ): boolean {
   return ev.creator_id === user.id || user.is_admin

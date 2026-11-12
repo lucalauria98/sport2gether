@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getEvent, upcomingEvents } from '@/lib/events'
 import { createEvent } from '@/lib/event-write'
+import { maybeRefreshSeries } from '@/lib/series'
 import { apiError, eventDetail, eventSummary, readJson, requireApiUser } from '@/lib/api-v1'
 
 /**
@@ -8,6 +9,7 @@ import { apiError, eventDetail, eventSummary, readJson, requireApiUser } from '@
  * "Nur mit Link"-Termine und abgesagte Termine stehen hier nicht.
  */
 export async function GET() {
+  maybeRefreshSeries()
   const list = await upcomingEvents(50)
   const events = await Promise.all(
     list.map(async (e) => ({
@@ -30,7 +32,13 @@ export async function POST(request: Request) {
   const body = await readJson(request)
   // Termine nur mit Link gibt es in der App nicht (KONZEPT.md 1.1).
   const raw = { ...body, visibility: 'public' }
-  const result = await createEvent(user, String(body.place_id ?? ''), raw, body.force === true)
+  // Wiederholung (E13): weekly, biweekly oder nichts
+  const repeat = body.repeat ?? null
+  if (repeat !== null && repeat !== 'weekly' && repeat !== 'biweekly') {
+    return apiError('Ungültige Wiederholung.', 400, 'repeat')
+  }
+  const repeatWeeks = repeat === 'weekly' ? 1 : repeat === 'biweekly' ? 2 : 0
+  const result = await createEvent(user, String(body.place_id ?? ''), raw, body.force === true, repeatWeeks)
 
   if (!result.ok) {
     if ('conflicts' in result) {

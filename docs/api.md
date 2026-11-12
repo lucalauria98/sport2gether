@@ -45,6 +45,10 @@ ungültige `bbox` ergibt 400.
 `features` sind Schlüssel der Ausstattung. `upcoming` ist die Zahl kommender,
 öffentlicher, nicht abgesagter Termine.
 
+Mit `&events=1` kommen nur Orte mit kommenden Terminen, dann aber jeder Zugang
+(auch Vereinsgelände und Schulhöfe), damit die Karte dieselben Termine zeigt wie
+`POST /api/v1/events/nearby`.
+
 ## `GET /api/v1/places/:id`
 
 Ein Ort mit seinen kommenden Terminen. Termine mit Sichtbarkeit „nur mit Link“
@@ -100,6 +104,22 @@ Laufende Termine bleiben bis drei Stunden nach Beginn in der Liste.
       "status": "active",
       "place": { "id": "1b0c…", "name": "Bolzplatz Ohligs" }
     }
+  ]
+}
+```
+
+## `GET /api/v1/places/search?q=…&lat=…&lon=…`
+
+Orte nach Name oder Straße, für „Termin anlegen“. Ab zwei Zeichen, höchstens 20
+Treffer. Mit `lat` und `lon` stehen nahe Orte vorne und `distance_m` ist gefüllt,
+sonst `null`. Jeder Zugang, `access` sagt welcher.
+
+```json
+{
+  "places": [
+    { "id": "…", "name": "Bolzplatz Friedenstraße", "street": "Friedenstraße",
+      "lat": 51.17, "lon": 7.02, "summary": "Fußball",
+      "access": { "key": "public", "label": "Öffentlich" }, "distance_m": 1500 }
   ]
 }
 ```
@@ -180,6 +200,10 @@ der eigene Stand und die Teilnehmenden dazu.
 - `can_edit` ist wahr für die Person, die den Termin angelegt hat.
 - `participants` stehen in der Reihenfolge: erst Zusagen, dann Warteliste, je
   nach Zeitpunkt.
+- `series` ist `null` oder die Serie, zu der der Termin gehört (E13):
+  `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Dienstag um 18:00" }`.
+  `status` ist `active`, `paused` (Selbstpause nach zwei Terminen ohne
+  Zusagen) oder `ended`.
 
 ## `GET /api/v1/activities?place_id=…`
 
@@ -338,6 +362,11 @@ Angemeldet. Dieselben Regeln wie das Formular der Webseite.
   Angabe 90. `max_participants` und `min_participants` 2 bis 200 oder `null`,
   die Wunschzahl nicht über der Höchstzahl.
 - Termine sind immer öffentlich. „Nur mit Link“ gibt es nur auf der Webseite.
+- `repeat` (freiwillig): `"weekly"` oder `"biweekly"` macht den Termin zum ersten
+  einer Serie (E13). Es stehen dann immer die nächsten zwei Termine fest, jeder
+  mit eigener Zusagenliste, wer die Serie angelegt hat, ist bei jedem dabei.
+  Gleiche Uhrzeit auch über die Zeitumstellung. Nur der erste zählt zur
+  Grenze von 10 Terminen am Tag. Ungültig: 400 mit `field: "repeat"`.
 - 201 mit dem neuen Termin. Wer anlegt, ist automatisch dabei.
 - 409, wenn sich am selben Ort ein öffentlicher Termin überschneidet, und
   `force` nicht wahr ist. Es wird nichts gesperrt, die App bietet Anschließen
@@ -374,6 +403,24 @@ bekommt eine Nachricht.
 Angemeldet, nur wer den Termin angelegt hat (sonst 403). Eingabe optional
 `{ "reason": "Es regnet" }`. Alle Zugesagten und Wartenden bekommen eine
 Nachricht. Schon abgesagt oder vorbei: 400.
+
+### `POST /api/v1/series/:id/end`
+
+Angemeldet, nur wer die Serie angelegt hat (sonst 403). Es entstehen keine
+neuen Termine mehr, alle künftigen werden abgesagt und die Zugesagten
+benachrichtigt. Antwort `{ "ok": true }`. Einen einzelnen Termin sagt
+`POST /api/v1/events/:id/cancel` ab, die Serie läuft dann weiter.
+
+### `POST /api/v1/series/:id/resume`
+
+Angemeldet, nur wer die Serie angelegt hat. Startet eine pausierte Serie
+wieder, die nächsten zwei Termine entstehen sofort. Nicht pausiert: 400.
+
+## `POST /api/v1/activities/suggest`
+
+Fehlende Aktivität vorschlagen, auch ohne Anmeldung: `{ "text": "Kubb" }`. Die
+Liste bleibt fest und wird von Hand ergänzt (E4). Antwort 201 `{ "ok": true }`,
+ohne Text 400.
 
 ## `POST /api/v1/reports`
 

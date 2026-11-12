@@ -22,6 +22,22 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let name: String
     }
 
+    /// Serie, zu der der Termin gehoert (E13)
+    struct Series: Decodable, Equatable, Sendable {
+        let id: String
+        let intervalWeeks: Int
+        let status: String
+        let label: String
+
+        var isActive: Bool { status == "active" }
+        var isPaused: Bool { status == "paused" }
+
+        enum CodingKeys: String, CodingKey {
+            case id, status, label
+            case intervalWeeks = "interval_weeks"
+        }
+    }
+
     let id: String
     let title: String
     let customTitle: String?
@@ -39,6 +55,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let status: String
     let cancelReason: String?
     let ended: Bool
+    var series: Series? = nil
     let signedIn: Bool
     let myStatus: String?
     let canEdit: Bool
@@ -60,7 +77,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, activity, description, place, creator, going, waiting, status, ended, participants
+        case id, title, activity, description, place, creator, going, waiting, status, ended, participants, series
         case customTitle = "custom_title"
         case activityLabel = "activity_label"
         case startsAt = "starts_at"
@@ -123,6 +140,23 @@ final class EventModel {
     func cancel(reason: String) async -> Bool {
         let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         return await act("cancel", body: trimmed.isEmpty ? [:] : ["reason": trimmed])
+    }
+
+    /// Serie beenden oder nach einer Pause wieder starten, dann neu laden.
+    func series(_ action: String) async -> Bool {
+        guard let id = event?.series?.id, !busy else { return false }
+        busy = true
+        do {
+            let _: OKResponse = try await client.post("/api/v1/series/\(id)/\(action)")
+            actionError = nil
+            busy = false
+            await load()
+            return true
+        } catch {
+            actionError = error.localizedDescription
+            busy = false
+            return false
+        }
     }
 
     /// Nach dem Bearbeiten kommt der Termin schon vom Formular.

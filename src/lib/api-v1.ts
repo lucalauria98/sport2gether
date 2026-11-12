@@ -3,6 +3,7 @@ import { accessLabel, activityLabel, featureLabel } from './activities'
 import { bearerToken, userFromToken, type User } from './auth'
 import { canManage } from './event-write'
 import { getPlace } from './places'
+import { seriesInfo } from './series'
 import {
   counts,
   eventTitle,
@@ -150,6 +151,7 @@ export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
     status: ev.status,
     cancel_reason: ev.cancel_reason,
     ended: hasEnded(ev),
+    series: await seriesInfo(ev.series_id),
     signed_in: viewer !== null,
     ...mine,
   }

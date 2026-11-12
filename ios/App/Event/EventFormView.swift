@@ -22,7 +22,9 @@ struct EventFormView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
+                Color.clear.frame(height: 0).listRowBackground(Color.clear).id("top")
                 if !model.conflicts.isEmpty { conflictSection }
                 if let general = model.generalError {
                     Section { errorText(general) }
@@ -31,7 +33,7 @@ struct EventFormView: View {
                 Section {
                     LabeledContent("Ort", value: model.placeName)
                     NavigationLink {
-                        ActivityPicker(selection: $model.activityChoice,
+                        ActivityPicker(selection: $model.activityChoice, custom: $model.customActivity,
                                        suggested: model.suggested, others: model.others)
                     } label: {
                         LabeledContent("Was macht ihr?", value: model.activityDisplay)
@@ -46,6 +48,7 @@ struct EventFormView: View {
                     fieldFooter(model.error(for: "activity"),
                                 hint: "Frei wählbar. Yoga auf dem Fußballplatz ist ausdrücklich erlaubt.")
                 }
+                .id("activity")
 
                 Section {
                     DatePicker("Beginn", selection: $model.startsAt, in: Date.now...,
@@ -57,9 +60,20 @@ struct EventFormView: View {
                         }
                     }
                     .accessibilityIdentifier("form.duration")
+                    if !model.isEditing {
+                        Picker("Wiederholen", selection: $model.repetition) {
+                            ForEach(EventFormModel.Repetition.allCases) { Text($0.label).tag($0) }
+                        }
+                        .accessibilityIdentifier("form.repeat")
+                    }
                 } footer: {
-                    fieldFooter(model.error(for: "starts_at", "duration_min"), hint: nil)
+                    fieldFooter(
+                        model.error(for: "starts_at", "duration_min", "repeat"),
+                        hint: model.repetition == .never ? nil
+                            : "Es stehen immer die nächsten zwei Termine fest, jeder mit eigenen Zusagen. Sagt zweimal hintereinander niemand zu, pausiert die Serie."
+                    )
                 }
+                .id("time")
 
                 Section {
                     Toggle("Teilnehmerzahl begrenzen", isOn: $model.limitMax.animation())
@@ -77,6 +91,7 @@ struct EventFormView: View {
                         hint: "Ist es voll, kommen weitere auf die Warteliste und rücken automatisch nach. Die Wunschzahl ist nur ein Ziel, der Termin findet trotzdem statt."
                     )
                 }
+                .id("people")
 
                 Section {
                     TextField("Überschrift (freiwillig)", text: $model.title, prompt: Text("5 gegen 5, wir brauchen noch Leute"))
@@ -88,8 +103,21 @@ struct EventFormView: View {
                 } footer: {
                     fieldFooter(model.error(for: "title", "description"), hint: nil)
                 }
+                .id("text")
 
-                Section {
+            }
+            // Konflikt oder Fehler: dorthin springen, sonst sieht man ihn nicht
+            .onChange(of: model.conflicts) { _, new in
+                if !new.isEmpty { withAnimation { proxy.scrollTo("top", anchor: .top) } }
+            }
+            .onChange(of: model.error) { _, new in
+                guard new != nil else { return }
+                withAnimation { proxy.scrollTo(Self.section(for: model.errorField), anchor: .top) }
+            }
+            }
+            .safeAreaInset(edge: .bottom) {
+                // Fest unten, das Formular ist laenger als der Bildschirm
+                VStack(spacing: 6) {
                     Button {
                         Task { await save(force: false) }
                     } label: {
@@ -99,14 +127,19 @@ struct EventFormView: View {
                             if model.busy { ProgressView().padding(.leading, 8) }
                             Spacer()
                         }
+                        .padding(.vertical, 6)
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(!model.canSave)
                     .accessibilityIdentifier("form.save")
-                } footer: {
                     if !model.isEditing {
-                        Text("Du bist automatisch dabei. Wer den Ort abonniert hat, erfährt davon.")
+                        Text("Du bist automatisch dabei.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .background(.bar)
             }
             .navigationTitle(model.isEditing ? "Termin bearbeiten" : "Neuer Termin")
             .navigationBarTitleDisplayMode(.inline)
@@ -148,6 +181,17 @@ struct EventFormView: View {
         .accessibilityIdentifier("form.conflicts")
     }
 
+    /// Abschnitt zu einem Feld aus der Fehlermeldung des Servers
+    static func section(for field: String?) -> String {
+        switch field {
+        case "activity": "activity"
+        case "starts_at", "duration_min", "repeat": "time"
+        case "max_participants", "min_participants": "people"
+        case "title", "description": "text"
+        default: "top"
+        }
+    }
+
     @ViewBuilder
     private func fieldFooter(_ error: String?, hint: String?) -> some View {
         if let error {
@@ -175,26 +219,54 @@ struct EventFormView: View {
 /// die ganze feste Liste (KONZEPT.md E4).
 struct ActivityPicker: View {
     @Binding var selection: String
+    @Binding var custom: String
     let suggested: [Activity]
     let others: [Activity]
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
+        let foundSuggested = EventFormModel.filter(suggested, query)
+        let foundOthers = EventFormModel.filter(others, query)
         List {
-            if !suggested.isEmpty {
-                Section("Passt zu diesem Ort") {
-                    ForEach(suggested, id: \.self) { row($0.label, tag: $0.label) }
+            // Gibt es das Gesuchte nicht, wird es die eigene Aktivitaet
+            if !trimmed.isEmpty, !(suggested + others).contains(where: {
+                $0.label.caseInsensitiveCompare(trimmed) == .orderedSame
+            }) {
+                Section {
+                    Button {
+                        custom = trimmed
+                        selection = EventFormModel.customTag
+                        dismiss()
+                    } label: {
+                        Label("„\(trimmed)“ verwenden", systemImage: "plus.circle")
+                    }
+                    .accessibilityIdentifier("activity.useQuery")
+                } footer: {
+                    Text("Die Aktivität ist frei. Fehlt sie in der Liste, steht sie trotzdem so im Termin.")
                 }
             }
-            Section {
-                row("Etwas anderes …", tag: EventFormModel.customTag)
-            } footer: {
-                Text("Yoga auf dem Fußballplatz oder Bierpong auf der Wiese: Die Aktivität ist frei.")
+            if !foundSuggested.isEmpty {
+                Section("Passt zu diesem Ort") {
+                    ForEach(foundSuggested, id: \.self) { row($0.label, tag: $0.label) }
+                }
             }
-            Section(suggested.isEmpty ? "Aktivitäten" : "Weitere Aktivitäten") {
-                ForEach(others, id: \.self) { row($0.label, tag: $0.label) }
+            if trimmed.isEmpty {
+                Section {
+                    row("Etwas anderes …", tag: EventFormModel.customTag)
+                } footer: {
+                    Text("Yoga auf dem Fußballplatz oder Bierpong auf der Wiese: Die Aktivität ist frei.")
+                }
+            }
+            if !foundOthers.isEmpty {
+                Section(suggested.isEmpty ? "Aktivitäten" : "Weitere Aktivitäten") {
+                    ForEach(foundOthers, id: \.self) { row($0.label, tag: $0.label) }
+                }
             }
         }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Aktivität suchen")
         .navigationTitle("Was macht ihr?")
         .navigationBarTitleDisplayMode(.inline)
     }

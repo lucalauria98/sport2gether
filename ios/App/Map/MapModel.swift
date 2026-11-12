@@ -32,9 +32,10 @@ enum MapState: Equatable {
 
 /// Pfad fuer die Ortsabfrage. Getrennt, damit man ihn testen kann.
 enum PlacesQuery {
-    static func path(west: Double, south: Double, east: Double, north: Double) -> String {
+    static func path(west: Double, south: Double, east: Double, north: Double,
+                     eventsOnly: Bool = false) -> String {
         let box = [west, south, east, north].map { String(format: "%.5f", $0) }.joined(separator: ",")
-        return "/api/v1/places?bbox=\(box)"
+        return "/api/v1/places?bbox=\(box)" + (eventsOnly ? "&events=1" : "")
     }
 }
 
@@ -54,6 +55,9 @@ final class MapModel {
 
     /// Laedt die Orte fuer den sichtbaren Ausschnitt. Ein neuer Aufruf
     /// bricht den vorherigen ab.
+    /// Nur Orte mit Terminen, jeder Zugang (Karte der Startseite)
+    var eventsOnly = false
+
     func load(region: MKCoordinateRegion) {
         loadTask?.cancel()
         let half = region.span
@@ -61,7 +65,8 @@ final class MapModel {
             west: region.center.longitude - half.longitudeDelta / 2,
             south: region.center.latitude - half.latitudeDelta / 2,
             east: region.center.longitude + half.longitudeDelta / 2,
-            north: region.center.latitude + half.latitudeDelta / 2
+            north: region.center.latitude + half.latitudeDelta / 2,
+            eventsOnly: eventsOnly
         )
         // Der Server begrenzt die Groesse (1 Grad). Wir fragen gar nicht erst.
         if half.latitudeDelta > 1 || half.longitudeDelta > 1 {

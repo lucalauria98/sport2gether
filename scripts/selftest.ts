@@ -773,6 +773,68 @@ await exec('delete from notification')
 const newNear = await ew.createEvent(annaU, place!.id, { ...base, activity: 'Tischtennis', starts_at: new Date(Date.now() + 6 * 86_400_000).toISOString() }, true)
 check('Neuer Termin in der Gegend: Cem bekommt eine Nachricht', newNear.ok && (await query<{ user_id: string }>(`select user_id from notification where kind = 'new_event'`)).some((r) => r.user_id === cem), true)
 
+// --- Serientermine (KONZEPT.md E13) ---------------------------------------
+
+console.log('\nSerientermine')
+
+const se = await import('../src/lib/series.ts')
+const tz = 'Europe/Berlin'
+// Zeitumstellung: 20.10. 18:00 Sommerzeit (16:00Z), eine Woche spaeter 18:00 Winterzeit (17:00Z)
+const dst = { first_starts_at: new Date('2026-10-20T16:00:00Z'), interval_weeks: 1, time_zone: tz }
+check('Gleiche Uhrzeit ueber die Zeitumstellung', se.occurrence(dst, 1).toISOString(), '2026-10-27T17:00:00.000Z')
+check('Alle zwei Wochen', se.occurrence({ ...dst, interval_weeks: 2 }, 1).toISOString(), '2026-11-03T17:00:00.000Z')
+check('Beschreibung', se.seriesLabel(dst), 'Jeden Dienstag um 18:00')
+check('Beschreibung alle zwei Wochen', se.seriesLabel({ ...dst, interval_weeks: 2 }), 'Jeden zweiten Dienstag um 18:00')
+
+const seriesStart = new Date(Date.now() + 2 * 86_400_000)
+seriesStart.setUTCSeconds(0, 0)
+const madeSeries = await ew.createEvent(annaU, place!.id, { ...base, activity: 'Basketball', starts_at: seriesStart.toISOString() }, true, 1)
+check('Serie angelegt', madeSeries.ok, true)
+const firstEv = (await ev.getEvent(madeSeries.ok ? madeSeries.id : ''))!
+const sid = firstEv.series_id!
+const seriesEvents = async () =>
+  query<{ id: string; series_index: number; starts_at: Date; status: string }>(
+    'select id, series_index, starts_at, status from event where series_id = $1 order by series_index', [sid])
+check('Zwei Termine im Voraus', (await seriesEvents()).map((e) => e.series_index), [0, 1])
+const secondOcc = (await seriesEvents())[1]!
+check('Zweiter Termin eine Woche spaeter, gleiche Uhrzeit', new Date(secondOcc.starts_at).getTime() - seriesStart.getTime() < 8 * 86_400_000 && new Date(secondOcc.starts_at).getTime() - seriesStart.getTime() > 6 * 86_400_000, true)
+check('Anna ist auch beim zweiten Termin dabei', (await ev.myRsvp(secondOcc.id, anna))?.status, 'in')
+check('Erneutes Auffrischen erzeugt nichts doppelt', await se.ensureUpcoming(sid), 0)
+check('Erzeugte Termine zaehlen nicht zur Tagesgrenze', (await queryOne<{ n: number }>(`select count(*)::int as n from event where series_id = $1 and coalesce(series_index, 0) = 0`, [sid]))!.n, 1)
+
+// Ein einzelner abgesagter Termin entsteht nicht neu
+await ev.cancelEvent(secondOcc.id, 'Halle zu')
+check('Einzeln abgesagt bleibt abgesagt', await se.ensureUpcoming(sid), 0)
+
+// Einen Tag nach dem ersten Termin: der dritte entsteht
+const dayAfterFirst = new Date(seriesStart.getTime() + 86_400_000)
+check('Nach dem ersten Termin entsteht der naechste', await se.ensureUpcoming(sid, dayAfterFirst), 1)
+check('Index zaehlt weiter', (await seriesEvents()).map((e) => e.series_index), [0, 1, 2])
+
+// Selbstpause: zwei vergangene Termine nur mit Anna
+await exec(`update event set status = 'active' where id = $1`, [secondOcc.id])
+const afterThree = new Date(seriesStart.getTime() + 16 * 86_400_000)
+await exec('delete from notification')
+await se.ensureUpcoming(sid, afterThree)
+check('Zwei Termine ohne Zusagen: Serie pausiert', (await se.getSeries(sid))!.status, 'paused')
+check('Anna bekommt Bescheid', (await query<{ kind: string }>(`select kind from notification where user_id = $1`, [anna])).map((r) => r.kind), ['series_paused'])
+check('Pausierte Serie erzeugt nichts', await se.ensureUpcoming(sid, afterThree), 0)
+await se.resumeSeries(sid)
+check('Wieder gestartet', (await se.getSeries(sid))!.status, 'active')
+check('Nach dem Neustart keine sofortige Pause', await se.ensureUpcoming(sid), 0)
+
+// Serie beenden: kuenftige Termine abgesagt, Zugesagte benachrichtigt
+const upcomingOfSeries = (await seriesEvents()).filter((e) => new Date(e.starts_at) > new Date() && e.status === 'active')
+if (upcomingOfSeries[0]) await ev.joinEvent(upcomingOfSeries[0].id, ben, null)
+await exec('delete from notification')
+await se.endSeries(sid)
+check('Beendet', (await se.getSeries(sid))!.status, 'ended')
+check('Kuenftige Termine abgesagt', (await seriesEvents()).filter((e) => new Date(e.starts_at) > new Date()).every((e) => e.status === 'cancelled'), true)
+check('Ben erfaehrt es', (await query<{ user_id: string }>(`select user_id from notification where kind = 'cancelled'`)).some((r) => r.user_id === ben), true)
+check('Beendete Serie erzeugt nichts', await se.ensureUpcoming(sid, new Date(Date.now() + 30 * 86_400_000)), 0)
+const info = await se.seriesInfo(sid)
+check('Info fuer die App', [info?.status, info?.interval_weeks, info?.label.startsWith('Jeden ')], ['ended', 1, true])
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

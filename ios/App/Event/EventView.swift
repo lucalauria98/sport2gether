@@ -9,6 +9,8 @@ struct EventView: View {
     @State private var report: ReportTarget?
     @State private var confirmLeave = false
     @State private var confirmCancel = false
+    @State private var confirmEndSeries = false
+    @State private var showCalendar = false
     @State private var cancelReason = ""
 
     init(eventID: String) {
@@ -65,6 +67,13 @@ struct EventView: View {
         List {
             EventInfoSection(event: event)
 
+            if event.isOpen {
+                Section {
+                    Button("In Kalender eintragen", systemImage: "calendar.badge.plus") { showCalendar = true }
+                        .accessibilityIdentifier("event.calendar")
+                }
+            }
+
             Section("Teilnehmer") {
                 LabeledContent("Zusagen", value: Participation.text(going: event.going, max: event.maxParticipants))
                     .accessibilityIdentifier("event.going")
@@ -82,7 +91,8 @@ struct EventView: View {
                 Section {
                     Button("Termin bearbeiten", systemImage: "pencil") { showEdit = true }
                         .accessibilityIdentifier("event.edit")
-                    Button("Termin absagen", systemImage: "xmark.circle", role: .destructive) {
+                    Button(event.series == nil ? "Termin absagen" : "Nur diesen Termin absagen",
+                           systemImage: "xmark.circle", role: .destructive) {
                         cancelReason = ""
                         confirmCancel = true
                     }
@@ -91,6 +101,32 @@ struct EventView: View {
                     Text("Dein Termin")
                 } footer: {
                     Text("Wer zugesagt hat oder wartet, bekommt bei einer neuen Zeit oder einer Absage eine Nachricht.")
+                }
+            }
+
+            // Auch an einem einzeln abgesagten Termin laesst sich die Serie steuern
+            if event.canEdit, let series = event.series, !event.ended {
+                Section {
+                    if series.isActive {
+                        Button("Serie beenden", systemImage: "stop.circle", role: .destructive) {
+                            confirmEndSeries = true
+                        }
+                        .accessibilityIdentifier("event.endSeries")
+                    } else if series.isPaused {
+                        Button("Serie wieder starten", systemImage: "play.circle") {
+                            Task { if await model.series("resume") { session.didChange() } }
+                        }
+                        .accessibilityIdentifier("event.resumeSeries")
+                    } else {
+                        Text("Die Serie ist beendet.").foregroundStyle(.secondary)
+                            .accessibilityIdentifier("event.seriesEnded")
+                    }
+                } header: {
+                    Text("Serie")
+                } footer: {
+                    Text(series.isPaused
+                         ? "Zweimal hintereinander hat niemand zugesagt, deshalb entstehen keine neuen Termine mehr."
+                         : "Es stehen immer die nächsten zwei Termine fest. Beenden sagt alle künftigen ab.")
                 }
             }
         }
@@ -105,6 +141,17 @@ struct EventView: View {
             Text(event.isWaiting
                  ? "Dein Platz auf der Warteliste geht dann an den Nächsten."
                  : "Wer auf der Warteliste steht, rückt dann automatisch nach.")
+        }
+        .confirmationDialog("Serie beenden?", isPresented: $confirmEndSeries, titleVisibility: .visible) {
+            Button("Serie beenden", role: .destructive) {
+                Task { if await model.series("end") { session.didChange() } }
+            }
+            .accessibilityIdentifier("event.confirmEndSeries")
+        } message: {
+            Text("Es entstehen keine neuen Termine mehr. Alle künftigen werden abgesagt, wer zugesagt hat, bekommt eine Nachricht.")
+        }
+        .sheet(isPresented: $showCalendar) {
+            CalendarSheet(event: event).ignoresSafeArea()
         }
         .alert("Termin absagen?", isPresented: $confirmCancel) {
             TextField("Grund (freiwillig)", text: $cancelReason)
@@ -288,6 +335,10 @@ private struct EventInfoSection: View {
                 }
             } icon: {
                 Image(systemName: "calendar")
+            }
+            if let series = event.series, series.isActive {
+                Label(series.label, systemImage: "repeat")
+                    .accessibilityIdentifier("event.series")
             }
             NavigationLink(value: Route.place(id: event.place.id, name: event.place.name)) {
                 Label(event.place.name, systemImage: "mappin.and.ellipse")

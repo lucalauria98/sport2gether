@@ -23,10 +23,13 @@ struct EventDraft: Encodable, Equatable {
     var maxParticipants: Int?
     var minParticipants: Int?
     var force: Bool?
+    /// Nur beim Anlegen: "weekly" oder "biweekly" (E13)
+    var repeats: String?
 
     enum CodingKeys: String, CodingKey {
         case placeID = "place_id"
         case activity, title, description, force
+        case repeats = "repeat"
         case startsAt = "starts_at"
         case durationMin = "duration_min"
         case maxParticipants = "max_participants"
@@ -44,6 +47,7 @@ struct EventDraft: Encodable, Equatable {
         try c.encode(maxParticipants, forKey: .maxParticipants)
         try c.encode(minParticipants, forKey: .minParticipants)
         try c.encodeIfPresent(force, forKey: .force)
+        try c.encodeIfPresent(repeats, forKey: .repeats)
     }
 }
 
@@ -70,6 +74,20 @@ final class EventFormModel {
     var maxParticipants = 10
     var limitMin = false
     var minParticipants = 4
+    var repetition = Repetition.never
+
+    /// Wie oft der Termin stattfindet (KONZEPT.md E13).
+    enum Repetition: String, CaseIterable, Identifiable {
+        case never, weekly, biweekly
+        var id: Self { self }
+        var label: String {
+            switch self {
+            case .never: "Nur einmal"
+            case .weekly: "Jede Woche"
+            case .biweekly: "Alle zwei Wochen"
+            }
+        }
+    }
 
     var suggested: [Activity] = []
     var all: [Activity] = []
@@ -126,6 +144,13 @@ final class EventFormModel {
     var others: [Activity] {
         let shown = Set(suggested.map(\.label))
         return all.filter { !shown.contains($0.label) }
+    }
+
+    /// Treffer fuer die Suche in der Auswahl
+    static func filter(_ list: [Activity], _ query: String) -> [Activity] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return list }
+        return list.filter { $0.label.localizedCaseInsensitiveContains(q) }
     }
 
     var durationChoices: [Int] {
@@ -205,7 +230,8 @@ final class EventFormModel {
             durationMin: durationMin,
             maxParticipants: limitMax ? maxParticipants : nil,
             minParticipants: limitMin ? minParticipants : nil,
-            force: isEditing ? nil : force
+            force: isEditing ? nil : force,
+            repeats: isEditing || repetition == .never ? nil : repetition.rawValue
         )
     }
 

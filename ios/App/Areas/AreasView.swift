@@ -53,6 +53,8 @@ struct AreasView: View {
 /// Karte der eigenen Gegend, mit dem Umkreis als Kreis. Oeffnet sich ueber
 /// den Kartenknopf der Startseite.
 struct AreaMapView: View {
+    /// Gegend, auf die die Karte startet
+    var focus: Area?
     @Environment(AreaStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var path: [Route] = []
@@ -60,8 +62,9 @@ struct AreaMapView: View {
     var body: some View {
         NavigationStack(path: $path) {
             PlacesMap(
-                initialRegion: store.areas.first?.region ?? PlacesMap.start,
-                areas: store.areas
+                initialRegion: (focus ?? store.areas.first)?.region ?? PlacesMap.start,
+                areas: store.areas,
+                onlyWithEvents: true
             ) { pin in
                 path.append(.place(id: pin.id, name: pin.name))
             }

@@ -8,10 +8,13 @@ import { currentUser } from '@/lib/auth'
 import { featuresForActivity } from '@/lib/activities'
 import { query } from '@/lib/db'
 import { APP_NAME } from '@/lib/brand'
+import { maybeRefreshSeries } from '@/lib/series'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
+  // Serientermine nebenbei nachziehen (E13), hoechstens alle zehn Minuten
+  maybeRefreshSeries()
   const [events, placeCount, user, areas] = await Promise.all([
     upcomingEvents(12),
     countPlaces(),

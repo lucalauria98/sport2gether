@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { maybeRefreshSeries } from '@/lib/series'
 import { myEvents } from '@/lib/events'
 import { eventSummary, requireApiUser } from '@/lib/api-v1'
 
@@ -7,6 +8,7 @@ export async function GET(request: Request) {
   const user = await requireApiUser(request)
   if (user instanceof NextResponse) return user
 
+  maybeRefreshSeries()
   const list = await myEvents(user.id)
   const events = await Promise.all(
     list.map(async (e) => ({

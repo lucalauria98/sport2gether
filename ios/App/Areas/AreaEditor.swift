@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 /// Gegend festlegen: Ort per Standort oder Postleitzahl, Umkreis, optional
@@ -42,6 +43,16 @@ struct AreaEditor: View {
 
             placeSection
 
+            if let place {
+                Section {
+                    AreaPreviewMap(place: place, radiusKm: radiusKm,
+                                   favoritesRadiusKm: favorites.isEmpty ? nil : favoritesRadiusKm)
+                        .frame(height: 220)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityIdentifier("area.map")
+                }
+            }
+
             if place != nil {
                 Section {
                     Picker("Umkreis", selection: $radiusKm) {
@@ -64,22 +75,29 @@ struct AreaEditor: View {
                     }
                 }
 
-                Section {
-                    Button {
-                        save()
-                    } label: {
-                        Text(isFirstStart ? "Los geht’s" : "Sichern")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .accessibilityIdentifier("area.save")
-                }
-
                 if case .edit = mode {
                     Section {
                         Button("Gegend entfernen", role: .destructive) { confirmDelete = true }
                     }
                 }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            // Fest unten, die Karte schiebt sonst den Knopf aus dem Bild
+            if place != nil {
+                Button {
+                    save()
+                } label: {
+                    Text(isFirstStart ? "Los geht’s" : "Sichern")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .background(.bar)
+                .accessibilityIdentifier("area.save")
             }
         }
         .navigationTitle(title)
@@ -121,16 +139,14 @@ struct AreaEditor: View {
                 .accessibilityIdentifier("area.useLocation")
 
                 HStack {
-                    TextField("Postleitzahl", text: $postalCode)
-                        .keyboardType(.numberPad)
+                    TextField("Postleitzahl oder Ort", text: $postalCode)
                         .textContentType(.postalCode)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .onSubmit { Task { await search() } }
                         .accessibilityIdentifier("area.postalCode")
-                        .onChange(of: postalCode) { _, new in
-                            let digits = String(new.filter(\.isNumber).prefix(5))
-                            if digits != new { postalCode = digits }
-                        }
                     Button("Suchen") { Task { await search() } }
-                        .disabled(postalCode.count != 5)
+                        .disabled(postalCode.trimmingCharacters(in: .whitespaces).count < 2)
                         .accessibilityIdentifier("area.search")
                 }
             }
@@ -197,7 +213,7 @@ struct AreaEditor: View {
     }
 
     private func search() async {
-        await find { try await finder.postalCode(postalCode) }
+        await find { try await finder.search(postalCode) }
     }
 
     private func useLocation() async {
@@ -231,19 +247,46 @@ struct AreaEditor: View {
     }
 }
 
-/// Mehrfachauswahl aus der festen Liste der Aktivitaeten.
+/// Mehrfachauswahl aus der festen Liste der Aktivitaeten, mit Suche. Fehlt
+/// etwas, laesst es sich vorschlagen (KONZEPT.md E4: zentral ergaenzt).
 struct SportsPicker: View {
     @Binding var selection: [Activity]
     var client: APIClient = .shared
     @State private var all: [Activity] = []
     @State private var error: String?
+    @State private var query = ""
+    @State private var suggested: String?
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
+        let found = EventFormModel.filter(all, query)
         List {
             if let error {
                 Text(error).foregroundStyle(.red)
             }
-            ForEach(all, id: \.self) { activity in
+            if !trimmed.isEmpty, found.isEmpty, !all.isEmpty {
+                Section {
+                    if suggested == trimmed {
+                        Label("Danke, „\(trimmed)“ ist notiert. Wir ergänzen die Liste von Hand.",
+                              systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                            .accessibilityIdentifier("sport.suggested")
+                    } else {
+                        Button {
+                            Task { await suggest(trimmed) }
+                        } label: {
+                            Label("„\(trimmed)“ vorschlagen", systemImage: "plus.bubble")
+                        }
+                        .accessibilityIdentifier("sport.suggest")
+                    }
+                } header: {
+                    Text("„\(trimmed)“ gibt es noch nicht")
+                } footer: {
+                    Text("Die Liste ist fest, damit „Fußball“ und „Fussball“ nicht zwei Sportarten sind. Im Termin selbst kannst du jede Aktivität eintragen.")
+                }
+            }
+            ForEach(found, id: \.self) { activity in
                 Button {
                     toggle(activity)
                 } label: {
@@ -259,6 +302,7 @@ struct SportsPicker: View {
                 .accessibilityIdentifier("sport.\(activity.key)")
             }
         }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Sportart suchen")
         .navigationTitle("Sportarten")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -278,5 +322,56 @@ struct SportsPicker: View {
         } else {
             selection.append(activity)
         }
+    }
+
+    private func suggest(_ text: String) async {
+        do {
+            let _: OKResponse = try await client.post("/api/v1/activities/suggest", body: ["text": text])
+            suggested = text
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Vorschau: der Ort und sein Umkreis als Kreis, der groessere fuer
+/// Lieblingssportarten gestrichelt. Folgt dem gewaehlten Umkreis.
+struct AreaPreviewMap: View {
+    let place: FoundPlace
+    let radiusKm: Int
+    let favoritesRadiusKm: Int?
+
+    @State private var position: MapCameraPosition = .automatic
+
+    private var center: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon)
+    }
+
+    private var shownKm: Int {
+        max(radiusKm, favoritesRadiusKm.map { $0 > radiusKm ? $0 : 0 } ?? 0)
+    }
+
+    var body: some View {
+        Map(position: $position, interactionModes: []) {
+            if let far = favoritesRadiusKm, far > radiusKm {
+                MapCircle(center: center, radius: CLLocationDistance(far * 1000))
+                    .foregroundStyle(.orange.opacity(0.04))
+                    .stroke(.orange.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            }
+            MapCircle(center: center, radius: CLLocationDistance(radiusKm * 1000))
+                .foregroundStyle(.orange.opacity(0.12))
+                .stroke(.orange, lineWidth: 2)
+            Marker(place.name, systemImage: "scope", coordinate: center)
+                .tint(.orange)
+        }
+        .onAppear(perform: fit)
+        .onChange(of: shownKm) { withAnimation { fit() } }
+        .onChange(of: place) { withAnimation { fit() } }
+    }
+
+    private func fit() {
+        let delta = Double(shownKm) * 2.6 / 111
+        position = .region(MKCoordinateRegion(
+            center: center, span: MKCoordinateSpan(latitudeDelta: delta, longitudeDelta: delta)))
     }
 }

@@ -68,34 +68,63 @@ private struct EventsList<Empty: View>: View {
     }
 }
 
-/// Zeile in Terminlisten: Uhrzeit, Titel, Ort, Entfernung, Zusagen, Marken.
+/// Zeile in Terminlisten. Links Uhrzeit und Aktivitaet, rechts die eigene
+/// Ueberschrift (oder der Ort), darunter Ort, Zusagen, Entfernung, Marken.
 struct EventListRow: View {
     let event: EventListItem
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(event.startsAt.formatted(date: .omitted, time: .shortened))
-                .font(.headline.monospacedDigit())
-                .frame(width: 56)
-                .padding(.vertical, 8)
-                .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+    /// Hat der Termin eine eigene Ueberschrift, oder ist sie nur die Aktivitaet?
+    private var hasOwnTitle: Bool {
+        event.title.caseInsensitiveCompare(event.activityLabel) != .orderedSame
+            && event.title.caseInsensitiveCompare(event.activity) != .orderedSame
+    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.title).font(.headline)
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 2) {
+                Text(event.startsAt.formatted(date: .omitted, time: .shortened))
+                    .font(.headline.monospacedDigit())
+                Text(event.activityLabel)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(width: 76)
+            .padding(.vertical, 8)
+            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(hasOwnTitle ? event.title : event.place.name)
+                    .font(.headline)
+                    .lineLimit(2)
                     .strikethrough(event.isCancelled)
-                Label(event.place.name, systemImage: "mappin.and.ellipse")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Text(Participation.text(going: event.going, max: event.maxParticipants))
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if let distance = event.distanceM {
-                        Text("· \(Distance.text(meters: distance))")
-                            .font(.footnote).foregroundStyle(.secondary)
+                if hasOwnTitle {
+                    HStack(spacing: 4) {
+                        Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
+                        Text(event.place.name).lineLimit(1)
                     }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 6) {
+                    Text(details)
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .lineLimit(1)
                     ForEach(EventBadge.badges(for: event), id: \.self) { $0.view }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "4 von 10 dabei · 3,8 km"
+    private var details: String {
+        var parts = [Participation.text(going: event.going, max: event.maxParticipants)]
+        if let distance = event.distanceM { parts.append(Distance.text(meters: distance)) }
+        return parts.joined(separator: " · ")
     }
 }
 
