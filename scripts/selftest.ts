@@ -436,6 +436,24 @@ check(
   true,
 )
 
+// --- API v1 ---------------------------------------------------------------
+
+console.log('\nAPI v1')
+
+const api = await import('../src/lib/api-v1.ts')
+check('bbox: gueltiger Ausschnitt', api.parseBBox('6.9,51.1,7.1,51.2').ok, true)
+check('bbox: fehlt', api.parseBBox(null).ok, false)
+check('bbox: keine Zahl', api.parseBBox('a,b,c,d').ok, false)
+check('bbox: leere Teile', api.parseBBox(',,,').ok, false)
+const big = api.parseBBox('5,47,15,55')
+check('bbox: ganz Deutschland ist zu gross', !big.ok && big.message.includes('näher'), true)
+check('Zeit ohne Millisekunden', api.isoDate(new Date('2026-09-12T16:30:00.123Z')), '2026-09-12T16:30:00Z')
+const summary = await api.eventSummary((await ev.getEvent(eventId))!)
+check('Termin-Kurzform: Status und Zusagen', [summary.status, summary.going], [
+  'cancelled',
+  (await ev.counts(eventId)).going,
+])
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()
