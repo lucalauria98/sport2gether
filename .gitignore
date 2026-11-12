@@ -15,3 +15,5 @@ ios/*.xcodeproj
 ios/build/
 xcuserdata/
 DerivedData/
+ios/Config/Team.xcconfig
+ios/Config/Local.xcconfig
