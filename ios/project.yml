@@ -1,0 +1,73 @@
+# Xcode-Projekt fuer XcodeGen. Die .xcodeproj wird daraus erzeugt und nicht
+# eingecheckt: cd ios && xcodegen generate
+#
+# Der Name der App steht nur in APP_DISPLAY_NAME (siehe unten). Umbenennen am
+# Starttag ist damit eine Zeile, wie bei der Webseite.
+name: App
+
+options:
+  bundleIdPrefix: de.lucalauria
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    APP_DISPLAY_NAME: trovafit
+    # Unsichtbar fuer Nutzer, bleibt auch nach einer Umbenennung gleich.
+    PRODUCT_BUNDLE_IDENTIFIER: de.lucalauria.sport2gether
+  configs:
+    # Server, mit dem die App spricht. Debug: der lokale Entwicklungsserver
+    # (npm run dev). Release: die oeffentliche Adresse aus Vercel.
+    Debug:
+      API_BASE_URL: http://localhost:3000
+    Release:
+      API_BASE_URL: https://sport2gether.vercel.app
+
+targets:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        APIBaseURL: $(API_BASE_URL)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        # Erlaubt http nur fuer localhost, damit Debug gegen npm run dev geht.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+
+  AppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: AppTests
+    dependencies:
+      - target: App
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  App:
+    build:
+      targets:
+        App: all
+        AppTests: [test]
+    test:
+      targets:
+        - AppTests
