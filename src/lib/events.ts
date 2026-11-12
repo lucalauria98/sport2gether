@@ -6,7 +6,8 @@ import { formatFull } from './format'
 export type EventRow = {
   id: string
   place_id: string
-  creator_id: string
+  /** Leer, wenn das Konto des Erstellers geloescht wurde. */
+  creator_id: string | null
   activity: string
   title: string | null
   description: string | null
@@ -39,12 +40,16 @@ export type Participant = {
 
 export type CommentRow = {
   id: string
-  user_id: string
+  /** Leer, wenn das Konto geloescht wurde. */
+  user_id: string | null
   display_name: string
   photo_url: string | null
   body: string
   created_at: Date
 }
+
+/** Anzeigename fuer Autoren, deren Konto geloescht wurde. */
+export const DELETED_ACCOUNT = 'Gelöschtes Konto'
 
 export function newSlug(): string {
   return randomBytes(9).toString('base64url')
@@ -52,10 +57,10 @@ export function newSlug(): string {
 
 const WITH_PLACE = `
   select e.*, p.name as place_name, p.lat as place_lat, p.lon as place_lon,
-         u.display_name as creator_name
+         coalesce(u.display_name, '${DELETED_ACCOUNT}') as creator_name
     from event e
     join place p on p.id = e.place_id
-    join app_user u on u.id = e.creator_id
+    left join app_user u on u.id = e.creator_id
 `
 
 export async function getEvent(id: string): Promise<EventWithPlace | null> {
@@ -146,8 +151,9 @@ export async function myRsvp(eventId: string, userId: string): Promise<Participa
 
 export async function comments(eventId: string): Promise<CommentRow[]> {
   return query<CommentRow>(
-    `select c.id, c.user_id, u.display_name, u.photo_url, c.body, c.created_at
-       from comment c join app_user u on u.id = c.user_id
+    `select c.id, c.user_id, coalesce(u.display_name, '${DELETED_ACCOUNT}') as display_name,
+            u.photo_url, c.body, c.created_at
+       from comment c left join app_user u on u.id = c.user_id
       where c.event_id = $1 and c.deleted_at is null
       order by c.created_at`,
     [eventId],

@@ -417,6 +417,96 @@ await exec(`update place set created_at = now() - interval '25 hours' where crea
 ])
 check('Orte von gestern zaehlen nicht mehr', await lim.checkLimit(spammer, 'place'), null)
 
+// --- Konto loeschen und Datenexport (DSGVO Art. 15, 17, 20) ---------------------
+
+console.log('\nKonto loeschen und Export')
+
+const acct = await import('../src/lib/account.ts')
+const gone = await makeUser('Gone')
+const goneMail = 'gone@test.local'
+const stay = await makeUser('Stay')
+const futureOwn = await queryOne<{ id: string }>(
+  `insert into event (place_id, creator_id, activity, starts_at, share_slug)
+   values ($1, $2, 'Fußball', now() + interval '2 days', 'gone-future') returning id`,
+  [place!.id, gone],
+)
+const pastOwn = await queryOne<{ id: string }>(
+  `insert into event (place_id, creator_id, activity, starts_at, share_slug)
+   values ($1, $2, 'Fußball', now() - interval '2 days', 'gone-past') returning id`,
+  [place!.id, gone],
+)
+await ev.joinEvent(futureOwn!.id, gone, null)
+await ev.joinEvent(futureOwn!.id, stay, null)
+// Fremder Termin mit Warteliste: Goners Platz muss nachrutschen
+const otherEv = await queryOne<{ id: string }>(
+  `insert into event (place_id, creator_id, activity, starts_at, max_participants, share_slug)
+   values ($1, $2, 'Fußball', now() + interval '3 days', 1, 'stay-other') returning id`,
+  [place!.id, stay],
+)
+await ev.joinEvent(otherEv!.id, gone, null)
+await ev.joinEvent(otherEv!.id, stay, null)
+await exec(`insert into comment (event_id, user_id, body) values ($1, $2, 'Bin dabei')`, [
+  futureOwn!.id,
+  gone,
+])
+await exec(`insert into subscription (user_id, place_id) values ($1, $2)`, [gone, place!.id])
+await exec(`insert into user_follow (follower_id, followed_id) values ($1, $2), ($2, $1)`, [gone, stay])
+await exec(`insert into user_session (id, user_id, expires_at) values ('gone-s', $1, now() + interval '1 day')`, [gone])
+await exec(`insert into login_token (token, email, expires_at) values ('gone-t', $1, now() + interval '1 day')`, [goneMail])
+await exec(`insert into notification (user_id, kind, title) values ($1, 'x', 'Hallo')`, [gone])
+await exec(`insert into outbox (to_email, subject, body) values ($1, 'Betreff', 'Text')`, [goneMail])
+await exec(`insert into report (target_type, target_id, reporter_id, reason) values ('user', $1, $2, 'x')`, [gone, stay])
+
+const exported = (await acct.exportUserData(gone)) as Record<string, unknown[]>
+check('Export: Profil, Termine, Zusagen, Kommentare, Abos, Folgen, Posteingang',
+  [
+    Boolean(exported.profil),
+    exported.angelegte_termine.length,
+    exported.zusagen.length,
+    exported.kommentare.length,
+    exported.abos.length,
+    exported.du_folgst.length,
+    exported.benachrichtigungen.length >= 1,
+  ],
+  [true, 2, 2, 1, 1, 1, true],
+)
+
+const notifBefore = (await query<{ n: number }>(
+  `select count(*)::int as n from notification where user_id = $1 and kind = 'cancelled'`, [stay]))[0]!.n
+
+check('Konto wird geloescht', await acct.deleteAccount(gone), true)
+check('Nutzer weg', await queryOne('select 1 from app_user where id = $1', [gone]), null)
+check('Kuenftiger Termin ist abgesagt', (await queryOne<{ status: string }>('select status from event where id = $1', [futureOwn!.id]))!.status, 'cancelled')
+check('Zugesagte erfahren davon', (await query<{ n: number }>(
+  `select count(*)::int as n from notification where user_id = $1 and kind = 'cancelled'`, [stay]))[0]!.n, notifBefore + 1)
+check('Vergangener Termin bleibt aktiv, ohne Ersteller', (await queryOne<{ status: string; creator_id: string | null }>('select status, creator_id from event where id = $1', [pastOwn!.id])), { status: 'active', creator_id: null })
+check('Wartende rutschen nach', (await queryOne<{ status: string }>(`select status from rsvp where event_id = $1 and user_id = $2`, [otherEv!.id, stay]))!.status, 'in')
+const thread = await ev.comments(futureOwn!.id)
+check('Kommentar bleibt, als Gelöschtes Konto', [thread.length, thread[0]?.display_name, thread[0]?.user_id], [1, 'Gelöschtes Konto', null])
+check('Sitzungen, Abos, Folgen weg', [
+  (await query('select 1 from user_session where id = $1', ['gone-s'])).length,
+  (await query('select 1 from subscription where user_id = $1', [gone])).length,
+  (await query('select 1 from user_follow where follower_id = $1 or followed_id = $1', [gone])).length,
+], [0, 0, 0])
+
+// Keine Zeile in keiner Tabelle darf die Adresse noch enthalten
+const textCols = await query<{ table_name: string; column_name: string; data_type: string }>(
+  `select c.table_name, c.column_name, c.data_type
+     from information_schema.columns c
+     join information_schema.tables t on t.table_name = c.table_name and t.table_schema = c.table_schema
+    where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
+      and c.data_type in ('text', 'ARRAY', 'jsonb', 'character varying')`,
+)
+const leaks: string[] = []
+for (const c of textCols) {
+  const r = await query(
+    `select 1 from "${c.table_name}" where "${c.column_name}"::text ilike $1 limit 1`,
+    [`%${goneMail}%`],
+  )
+  if (r.length > 0) leaks.push(`${c.table_name}.${c.column_name}`)
+}
+check('Keine Zeile enthaelt mehr die E-Mail-Adresse', leaks, [])
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

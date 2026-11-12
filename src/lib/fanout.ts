@@ -19,7 +19,7 @@ import { formatShort } from './format'
 
 export async function fanOutNewEvent(eventId: string): Promise<number> {
   const ev = await getEvent(eventId)
-  if (!ev || ev.visibility !== 'public' || ev.status !== 'active') return 0
+  if (!ev || !ev.creator_id || ev.visibility !== 'public' || ev.status !== 'active') return 0
 
   const subs = await subscribersForEvent({
     place_id: ev.place_id,

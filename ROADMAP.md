@@ -132,7 +132,7 @@ das, was Nutzer melden.
 | Gewicht | Funktion | Bezug |
 |---|---|---|
 | Muss | Impressum, Nutzungsbedingungen (ab 16), Datenschutzerklärung, anwaltlich geprüft | KONZEPT E16 |
-| Muss | Konto löschen und Daten exportieren (DSGVO) | Pflicht |
+| Muss | Konto löschen und Daten exportieren (DSGVO) | Pflicht ✅ |
 | Muss | Hosting in der EU, Datenbank in Frankfurt, Auftragsverarbeitung | KONZEPT E10 |
 | Muss | Sicherungen mit geprüfter Wiederherstellung | KONZEPT L3 |
 | Muss | Anmeldung mit Apple und Google | KONZEPT E7 |

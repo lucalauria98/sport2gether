@@ -7,6 +7,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Konto löschen und Daten herunterladen**: Im Profil gibt es unter „Deine Daten“
+  den Knopf „Meine Daten herunterladen“ (eine JSON-Datei mit Profil, Terminen,
+  Orten, Zusagen, Kommentaren, Abos, Folgen und Benachrichtigungen) und „Konto
+  löschen“ mit Bestätigung durch die eigene E-Mail-Adresse. Beim Löschen werden
+  eigene künftige Termine abgesagt und alle Zugesagten informiert; Sitzungen,
+  Anmeldelinks, Abos, Folgen, Posteingang und Postausgang der Person werden
+  gelöscht. Kommentare bleiben stehen und erscheinen als „Gelöschtes Konto“,
+  vergangene Termine bleiben ohne Ersteller bestehen.
 - **Wöchentliche Sicherung mit geprüfter Wiederherstellung**: Jeden Montag und
   auf Knopfdruck wird die Datenbank gesichert, verschlüsselt (sie enthält
   E-Mail-Adressen), 90 Tage aufbewahrt und im selben Lauf in einen frischen
