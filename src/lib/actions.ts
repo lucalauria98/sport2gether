@@ -5,7 +5,14 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { exec, queryOne } from './db'
 import { headers } from 'next/headers'
-import { clientIp, clearSessionCookie, currentUser, requestMagicLink, signOut } from './auth'
+import {
+  clientIp,
+  clearSessionCookie,
+  currentUser,
+  displayNameError,
+  requestMagicLink,
+  signOut,
+} from './auth'
 import { deleteAccount } from './account'
 import { mailConfigured } from './mail'
 import { isActivityKey, isFeatureKey } from './activities'
@@ -15,11 +22,11 @@ import {
   getEvent,
   joinEvent,
   leaveEvent,
-  newSlug,
-  overlapping,
   type EventWithPlace,
 } from './events'
-import { fanOutJoin, fanOutNewEvent } from './fanout'
+import { fanOutJoin } from './fanout'
+import { createEvent } from './event-write'
+import { createReport } from './reports'
 import { followUser, unfollowUser } from './follows'
 import {
   createRadiusSubscription,
@@ -110,8 +117,8 @@ export async function updateProfileAction(
   if (!user) return fail('Dafür musst du angemeldet sein.')
 
   const name = String(form.get('display_name') ?? '').trim()
-  if (name.length < 2) return fail('Bitte gib einen Namen mit mindestens zwei Zeichen an.')
-  if (name.length > 60) return fail('Der Name ist zu lang.')
+  const nameError = displayNameError(name)
+  if (nameError) return fail(nameError)
 
   const bio = String(form.get('bio') ?? '').trim().slice(0, 500) || null
   // Im Profil stehen Aktivitaeten (was man tut), nicht Ausstattung.
@@ -358,18 +365,6 @@ export async function trackOutboundAction(form: FormData): Promise<void> {
 // Events (KONZEPT.md E12, E14)
 // ---------------------------------------------------------------------------
 
-const eventSchema = z.object({
-  place_id: z.uuid('Kein gültiger Ort.'),
-  activity: z.string().trim().min(2, 'Was wollt ihr machen?').max(60),
-  title: z.string().trim().max(120).optional(),
-  description: z.string().trim().max(2000).optional(),
-  starts_at: z.string().min(1, 'Wann geht es los?'),
-  duration_min: z.coerce.number().int().min(15).max(600),
-  max_participants: z.coerce.number().int().min(2).max(200).optional(),
-  min_participants: z.coerce.number().int().min(2).max(200).optional(),
-  visibility: z.enum(['public', 'link']),
-})
-
 function emptyToUndefined(v: FormDataEntryValue | null): string | undefined {
   const s = v == null ? '' : String(v).trim()
   return s === '' ? undefined : s
@@ -382,83 +377,40 @@ export async function createEventAction(
   const user = await currentUser()
   if (!user) return fail('Dafür musst du angemeldet sein.')
 
-  const raw = {
-    place_id: String(form.get('place_id') ?? ''),
-    activity: String(form.get('activity') ?? ''),
-    title: emptyToUndefined(form.get('title')),
-    description: emptyToUndefined(form.get('description')),
-    starts_at: String(form.get('starts_at') ?? ''),
-    duration_min: form.get('duration_min') ?? 90,
-    max_participants: emptyToUndefined(form.get('max_participants')),
-    min_participants: emptyToUndefined(form.get('min_participants')),
-    visibility: String(form.get('visibility') ?? 'public'),
+  const raw: Record<string, string> = {}
+  for (const k of [
+    'place_id',
+    'activity',
+    'title',
+    'description',
+    'starts_at',
+    'duration_min',
+    'max_participants',
+    'min_participants',
+    'visibility',
+  ]) {
+    const v = form.get(k)
+    if (v != null) raw[k] = String(v)
   }
-
   // Rohwerte fuer das erneute Befuellen des Formulars aufheben.
-  const values: Record<string, string> = {}
-  for (const [k, v] of Object.entries(raw)) if (v != null) values[k] = String(v)
-
-  const parsed = eventSchema.safeParse(raw)
-  if (!parsed.success) {
-    return fail(parsed.error.issues[0]?.message ?? 'Bitte prüfe deine Eingaben.', { values })
-  }
-  const d = parsed.data
-
-  const startsAt = new Date(d.starts_at)
-  if (Number.isNaN(startsAt.getTime())) return fail('Der Zeitpunkt ist ungültig.', { values })
-  if (startsAt.getTime() < Date.now() - 60_000) {
-    return fail('Der Zeitpunkt liegt in der Vergangenheit.', { values })
-  }
-  if (d.min_participants && d.max_participants && d.min_participants > d.max_participants) {
-    return fail('Die Mindestzahl kann nicht größer sein als die Höchstzahl.', { values })
-  }
+  const values = { ...raw }
 
   /**
    * Konfliktanzeige statt Sperre (KONZEPT.md E14 und Leitsatz L1).
-   * Es wird nichts verhindert. Der Ersteller bekommt beim ersten Versuch die
-   * Wahl, sich anzuschliessen. Beim zweiten Absenden wird angelegt.
+   * Beim ersten Absenden kommen ueberschneidende Termine zurueck, beim
+   * zweiten (force) wird angelegt. Die Pruefregeln stehen in event-write.ts,
+   * damit die App dieselben bekommt.
    */
-  if (form.get('force') !== '1') {
-    const conflicts = await overlapping(d.place_id, startsAt, d.duration_min)
-    if (conflicts.length > 0) {
-      return { ok: false, conflicts, values }
-    }
+  const placeId = raw.place_id ?? ''
+  const result = await createEvent(user, placeId, raw, form.get('force') === '1')
+  if (!result.ok) {
+    if ('conflicts' in result) return { ok: false, conflicts: result.conflicts, values }
+    return fail(result.error, { values })
   }
 
-  const eventLimit = await checkLimit(user, 'event')
-  if (eventLimit) return fail(eventLimit, { values })
-
-  const row = await queryOne<{ id: string }>(
-    `insert into event
-       (place_id, creator_id, activity, title, description, starts_at, duration_min,
-        max_participants, min_participants, visibility, share_slug)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-     returning id`,
-    [
-      d.place_id,
-      user.id,
-      d.activity,
-      d.title ?? null,
-      d.description ?? null,
-      startsAt,
-      d.duration_min,
-      d.max_participants ?? null,
-      d.min_participants ?? null,
-      d.visibility,
-      newSlug(),
-    ],
-  )
-
-  // Wer ein Event anlegt, ist selbst dabei.
-  await joinEvent(row!.id, user.id, null)
-
-  // Abonnenten des Orts und des Umkreises sowie alle, die dem Ersteller
-  // folgen, erfahren davon. Nur bei oeffentlichen Terminen.
-  await fanOutNewEvent(row!.id)
-
-  revalidatePath(`/orte/${d.place_id}`)
+  revalidatePath(`/orte/${placeId}`)
   revalidatePath('/')
-  redirect(`/events/${row!.id}`)
+  redirect(`/events/${result.id}`)
 }
 
 export async function joinAction(form: FormData): Promise<void> {
@@ -551,26 +503,12 @@ export async function reportAction(
   form: FormData,
 ): Promise<ActionState> {
   const user = await currentUser()
-
-  const targetType = String(form.get('target_type') ?? '')
-  const targetId = String(form.get('target_id') ?? '')
-  const reason = String(form.get('reason') ?? '').trim().slice(0, 1000)
-
-  if (!['place', 'event', 'comment', 'user'].includes(targetType)) {
-    return fail('Das lässt sich nicht melden.')
-  }
-  if (reason.length === 0) return fail('Bitte schreib kurz, was nicht stimmt.')
-
-  // Ohne Konto gibt es nichts, woran man zaehlen koennte.
-  if (user) {
-    const limit = await checkLimit(user, 'report')
-    if (limit) return fail(limit)
-  }
-
-  await exec(
-    `insert into report (target_type, target_id, reporter_id, reason)
-     values ($1, $2, $3, $4)`,
-    [targetType, targetId, user?.id ?? null, reason],
+  const result = await createReport(
+    user,
+    String(form.get('target_type') ?? ''),
+    String(form.get('target_id') ?? ''),
+    String(form.get('reason') ?? ''),
   )
+  if (!result.ok) return fail(result.error)
   return { ok: true, notice: 'Danke, die Meldung ist angekommen.' }
 }

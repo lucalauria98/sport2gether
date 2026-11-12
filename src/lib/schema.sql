@@ -40,6 +40,11 @@ create table if not exists login_token (
 );
 -- IP-Adresse der Anfrage, fuer die Begrenzung der Anmeldelinks
 alter table login_token add column if not exists ip text;
+-- Sechsstelliger Code fuer die App, in derselben Mail wie der Link. Nur der
+-- Hash steht hier, damit er nicht im Klartext in Sicherungen landet.
+-- Nach fuenf Fehlversuchen gilt der Code nicht mehr.
+alter table login_token add column if not exists code_hash text;
+alter table login_token add column if not exists code_attempts integer not null default 0;
 create index if not exists login_token_email_idx on login_token(email, created_at);
 create index if not exists login_token_ip_idx on login_token(ip, created_at);
 

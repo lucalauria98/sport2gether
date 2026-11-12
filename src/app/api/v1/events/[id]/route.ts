@@ -1,34 +1,39 @@
 import { NextResponse } from 'next/server'
-import { counts, eventTitle, getEvent } from '@/lib/events'
-import { getPlace } from '@/lib/places'
-import { activityLabel } from '@/lib/activities'
-import { UUID_RE, apiError, isoDate } from '@/lib/api-v1'
+import { getEvent } from '@/lib/events'
+import { updateEvent } from '@/lib/event-write'
+import {
+  EVENT_GONE,
+  apiError,
+  apiUser,
+  eventDetail,
+  findEvent,
+  readJson,
+  requireApiUser,
+} from '@/lib/api-v1'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 /** Ein Termin. Auch "nur mit Link"-Termine sind ueber ihre Id erreichbar. */
-export async function GET(_request: Request, { params }: Ctx) {
+export async function GET(request: Request, { params }: Ctx) {
   const { id } = await params
-  const ev = UUID_RE.test(id) ? await getEvent(id) : null
-  // Ist der Ort ausgeblendet, gilt der Termin als nicht mehr da.
-  const place = ev ? await getPlace(ev.place_id) : null
-  if (!ev || !place) return apiError('Diesen Termin gibt es nicht mehr.', 404)
+  const ev = await findEvent(id)
+  if (!ev) return apiError(EVENT_GONE, 404)
+  return NextResponse.json(await eventDetail(ev, await apiUser(request)))
+}
 
-  const c = await counts(ev.id)
-  return NextResponse.json({
-    id: ev.id,
-    title: eventTitle(ev),
-    activity: ev.activity,
-    activity_label: activityLabel(ev.activity),
-    starts_at: isoDate(ev.starts_at),
-    duration_min: ev.duration_min,
-    description: ev.description,
-    place: { id: place.id, name: place.name, lat: place.lat, lon: place.lon },
-    going: c.going,
-    max_participants: ev.max_participants,
-    min_participants: ev.min_participants,
-    waiting: c.waiting,
-    status: ev.status,
-    cancel_reason: ev.cancel_reason,
-  })
+/** Termin aendern. Nur wer ihn angelegt hat. Fehlende Felder bleiben. */
+export async function PATCH(request: Request, { params }: Ctx) {
+  const user = await requireApiUser(request)
+  if (user instanceof NextResponse) return user
+  const { id } = await params
+  if (!(await findEvent(id))) return apiError(EVENT_GONE, 404)
+
+  const body = await readJson(request)
+  // Ort und Sichtbarkeit aendert die App nicht.
+  delete body.place_id
+  delete body.visibility
+  const result = await updateEvent(user, id, body)
+  if (!result.ok) return apiError(result.error, result.status ?? 400, result.field)
+
+  return NextResponse.json(await eventDetail((await getEvent(id))!, user))
 }

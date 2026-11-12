@@ -1,6 +1,17 @@
 import { NextResponse } from 'next/server'
 import { accessLabel, activityLabel, featureLabel } from './activities'
-import { counts, eventTitle, type EventWithPlace } from './events'
+import { bearerToken, userFromToken, type User } from './auth'
+import { canManage } from './event-write'
+import { getPlace } from './places'
+import {
+  counts,
+  eventTitle,
+  getEvent,
+  hasEnded,
+  myRsvp,
+  participants,
+  type EventWithPlace,
+} from './events'
 
 /** Hoechstzahl Orte je Antwort, wie bei der Webkarte. */
 export const MAX_PLACES = 2000
@@ -8,9 +19,9 @@ export const MAX_PLACES = 2000
 /** Groesster erlaubter Kartenausschnitt in Grad (etwa 110 km). */
 export const MAX_SPAN_DEG = 1
 
-/** Fehler im gemeinsamen Format { "error": "..." }. */
-export function apiError(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status })
+/** Fehler im gemeinsamen Format { "error": "...", "field"?: "..." }. */
+export function apiError(message: string, status: number, field?: string) {
+  return NextResponse.json(field ? { error: message, field } : { error: message }, { status })
 }
 
 /** ISO 8601 ohne Millisekunden, damit Swifts .iso8601 es lesen kann. */
@@ -47,6 +58,40 @@ export function accessInfo(key: string) {
   return { key, label: accessLabel(key) }
 }
 
+// ---------------------------------------------------------------------------
+// Anmeldung in der App: Authorization: Bearer <token>
+// ---------------------------------------------------------------------------
+
+export const LOGIN_REQUIRED = 'Bitte melde dich an.'
+
+/** Der angemeldete Nutzer der Anfrage oder null. Gesperrte Konten gelten als abgemeldet. */
+export async function apiUser(request: Request): Promise<User | null> {
+  return userFromToken(bearerToken(request.headers.get('authorization')))
+}
+
+/** Wie apiUser, aber ohne Anmeldung gleich die Antwort 401. */
+export async function requireApiUser(request: Request): Promise<User | NextResponse> {
+  const user = await apiUser(request)
+  return user ?? apiError(LOGIN_REQUIRED, 401)
+}
+
+/** Liest einen JSON-Rumpf. Kein Objekt ergibt ein leeres Objekt. */
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
+  const body: unknown = await request.json().catch(() => null)
+  return body && typeof body === 'object' && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : {}
+}
+
+/** So sieht die App das eigene Konto. */
+export function meJson(u: Pick<User, 'id' | 'email' | 'display_name'>) {
+  return { id: u.id, email: u.email, display_name: u.display_name }
+}
+
+// ---------------------------------------------------------------------------
+// Termine
+// ---------------------------------------------------------------------------
+
 /** Kurzform eines Termins in der Liste eines Ortes. */
 export async function eventSummary(e: EventWithPlace) {
   const c = await counts(e.id)
@@ -61,3 +106,64 @@ export async function eventSummary(e: EventWithPlace) {
     status: e.status,
   }
 }
+
+/**
+ * Ein Termin mit allem, was die Terminseite braucht. Angemeldet kommen der
+ * eigene Stand und die Namen der Teilnehmenden dazu, sonst sind sie null.
+ */
+export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
+  const c = await counts(ev.id)
+  let mine: { my_status: string | null; can_edit: boolean; participants: unknown[] } = {
+    my_status: null,
+    can_edit: false,
+    participants: [],
+  }
+  if (viewer) {
+    const rsvp = await myRsvp(ev.id, viewer.id)
+    const people = await participants(ev.id)
+    mine = {
+      my_status: rsvp && rsvp.status !== 'out' ? rsvp.status : null,
+      can_edit: canManage(ev, viewer),
+      participants: people.map((p) => ({
+        id: p.user_id,
+        name: p.display_name,
+        status: p.status,
+        message: p.message,
+      })),
+    }
+  }
+  return {
+    id: ev.id,
+    title: eventTitle(ev),
+    custom_title: ev.title,
+    activity: ev.activity,
+    activity_label: activityLabel(ev.activity),
+    starts_at: isoDate(ev.starts_at),
+    duration_min: ev.duration_min,
+    description: ev.description,
+    place: { id: ev.place_id, name: ev.place_name, lat: ev.place_lat, lon: ev.place_lon },
+    creator: { name: ev.creator_name },
+    going: c.going,
+    max_participants: ev.max_participants,
+    min_participants: ev.min_participants,
+    waiting: c.waiting,
+    status: ev.status,
+    cancel_reason: ev.cancel_reason,
+    ended: hasEnded(ev),
+    signed_in: viewer !== null,
+    ...mine,
+  }
+}
+
+/**
+ * Termin zur Id fuer die App. Unbekannt, ungueltig oder an einem
+ * ausgeblendeten Ort: null (404).
+ */
+export async function findEvent(id: string): Promise<EventWithPlace | null> {
+  if (!UUID_RE.test(id)) return null
+  const ev = await getEvent(id)
+  if (!ev) return null
+  return (await getPlace(ev.place_id)) ? ev : null
+}
+
+export const EVENT_GONE = 'Diesen Termin gibt es nicht mehr.'

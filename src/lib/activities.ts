@@ -172,6 +172,15 @@ export function featuresForActivity(activityKey: string): string[] {
   return FEATURE_BY_KEY.has(activityKey) ? [activityKey] : []
 }
 
+/**
+ * Aktivitaeten, die zur Ausstattung eines Ortes passen. Nur ein Vorschlag
+ * fuer das Formular: die Aktivitaet bleibt frei (E4), Yoga auf dem
+ * Fussballplatz ist erlaubt.
+ */
+export function activitiesForFeatures(features: string[]): Activity[] {
+  return ACTIVITIES.filter((a) => featuresForActivity(a.key).some((f) => features.includes(f)))
+}
+
 /** Ausstattungen fuer die erste Reihe der Filterleiste. */
 export const PRIMARY_FEATURES = FEATURES.filter((f) => !f.secondary)
 export const SECONDARY_FEATURES = FEATURES.filter((f) => f.secondary)

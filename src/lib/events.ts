@@ -179,6 +179,7 @@ export async function joinEvent(
   const ev = await getEvent(eventId)
   if (!ev) throw new Error('Dieses Event gibt es nicht.')
   if (ev.status === 'cancelled') throw new Error('Dieses Event wurde abgesagt.')
+  if (hasEnded(ev)) throw new Error('Dieser Termin ist schon vorbei.')
 
   const others = await queryOne<{ n: number }>(
     `select count(*)::int as n from rsvp
@@ -257,6 +258,38 @@ export async function promoteFromWaitlist(eventId: string): Promise<number> {
   }
 
   return promoted.length
+}
+
+/** Ist der Termin schon zu Ende? */
+export function hasEnded(
+  ev: Pick<EventRow, 'starts_at' | 'duration_min'>,
+  now: number = Date.now(),
+): boolean {
+  return new Date(ev.starts_at).getTime() + ev.duration_min * 60_000 < now
+}
+
+/**
+ * Termine einer Person: selbst angelegt, zugesagt oder auf der Warteliste.
+ * Kommende und gerade laufende, auch abgesagte, damit man die Absage sieht.
+ */
+export async function myEvents(
+  userId: string,
+): Promise<(EventWithPlace & { my_status: 'in' | 'waiting' | 'out' | null })[]> {
+  return query(
+    `select e.*, p.name as place_name, p.lat as place_lat, p.lon as place_lon,
+            coalesce(u.display_name, '${DELETED_ACCOUNT}') as creator_name,
+            r.status as my_status
+       from event e
+       join place p on p.id = e.place_id
+       left join app_user u on u.id = e.creator_id
+       left join rsvp r on r.event_id = e.id and r.user_id = $1
+      where (e.creator_id = $1 or r.status in ('in', 'waiting'))
+        and p.hidden_at is null
+        and e.starts_at > now() - interval '3 hours'
+      order by e.starts_at
+      limit 100`,
+    [userId],
+  )
 }
 
 export function eventTitle(ev: Pick<EventRow, 'title' | 'activity'>): string {

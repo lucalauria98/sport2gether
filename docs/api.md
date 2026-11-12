@@ -8,8 +8,14 @@ Der Vertrag zwischen Server und App. Jeder Endpunkt unter `/api/v1` steht hier.
 - Zeitangaben sind ISO 8601 in UTC ohne Millisekunden, etwa `2026-09-12T16:30:00Z`.
 - Fehler haben immer die Form `{ "error": "Text für Menschen" }` mit passendem
   Statuscode. Die App zeigt den Text an.
+- Fehler, die zu einem Eingabefeld gehören, nennen es: `{ "error": "...", "field": "starts_at" }`.
 - Ids sind UUIDs. Eine Id, die es nicht gibt oder die ungültig ist, ergibt 404.
-- Die Endpunkte in diesem Abschnitt brauchen keine Anmeldung.
+- Anfragen mit Rumpf schicken JSON. Schlüssel sind `snake_case`.
+- **Anmeldung:** Wer angemeldet ist, schickt `Authorization: Bearer <token>`. Den
+  Token gibt es über `POST /api/v1/auth/token`, er gilt 90 Tage. Endpunkte mit
+  „angemeldet“ antworten ohne gültigen Token mit 401
+  `{ "error": "Bitte melde dich an." }`. Die App meldet sich dann ab.
+- Ohne Vermerk brauchen Endpunkte keine Anmeldung.
 
 ## `GET /api/v1/places?bbox=west,south,east,north`
 
@@ -101,12 +107,14 @@ Laufende Termine bleiben bis drei Stunden nach Beginn in der Liste.
 ## `GET /api/v1/events/:id`
 
 Ein Termin. Auch Termine mit Sichtbarkeit „nur mit Link“ sind über ihre Id
-erreichbar. Unbekannter Termin oder ausgeblendeter Ort: 404.
+erreichbar. Unbekannter Termin oder ausgeblendeter Ort: 404. Angemeldet kommen
+der eigene Stand und die Teilnehmenden dazu.
 
 ```json
 {
   "id": "7d2f6c3a-1c1e-4a7e-8d0b-3a6f6f0c2b44",
   "title": "Fußball",
+  "custom_title": null,
   "activity": "Fußball",
   "activity_label": "Fußball",
   "starts_at": "2026-09-12T16:30:00Z",
@@ -118,15 +126,205 @@ erreichbar. Unbekannter Termin oder ausgeblendeter Ort: 404.
     "lat": 51.166,
     "lon": 7.0075
   },
+  "creator": { "name": "Mira" },
   "going": 3,
   "max_participants": 10,
   "min_participants": 4,
   "waiting": 0,
   "status": "active",
-  "cancel_reason": null
+  "cancel_reason": null,
+  "ended": false,
+  "signed_in": true,
+  "my_status": "in",
+  "can_edit": false,
+  "participants": [
+    { "id": "5e0d…", "name": "Mira", "status": "in", "message": null },
+    { "id": "9a1f…", "name": "Luca", "status": "in", "message": "Komme 10 Minuten später" }
+  ]
 }
 ```
 
-`going` ist die Zahl der Zusagen, `waiting` die Länge der Warteliste.
-`description`, `max_participants`, `min_participants` und `cancel_reason` können
-`null` sein. `cancel_reason` ist nur bei `status: "cancelled"` gefüllt.
+- `title` ist die Überschrift oder, wenn keine gesetzt ist, die Aktivität.
+  `custom_title` ist nur die Überschrift (für das Bearbeiten), sonst `null`.
+- `going` ist die Zahl der Zusagen, `waiting` die Länge der Warteliste.
+- `description`, `max_participants`, `min_participants` und `cancel_reason`
+  können `null` sein. `cancel_reason` ist nur bei `status: "cancelled"` gefüllt.
+- `ended` ist wahr, sobald Beginn plus Dauer vorbei sind. Dann gibt es kein
+  Zusagen mehr.
+- `creator.name` ist „Gelöschtes Konto“, wenn das Konto nicht mehr besteht.
+- `signed_in` sagt, ob der Token gültig war. Ohne Anmeldung sind `my_status`
+  `null`, `can_edit` `false` und `participants` leer.
+- `my_status` ist `in` (dabei), `waiting` (Warteliste) oder `null`.
+- `can_edit` ist wahr für die Person, die den Termin angelegt hat.
+- `participants` stehen in der Reihenfolge: erst Zusagen, dann Warteliste, je
+  nach Zeitpunkt.
+
+## `GET /api/v1/activities?place_id=…`
+
+Aktivitäten für das Formular. `suggested` sind die, die zur Ausstattung des
+Ortes passen (leer ohne `place_id`), `all` ist die ganze feste Liste. Die
+Aktivität eines Termins bleibt trotzdem frei wählbar.
+
+```json
+{
+  "suggested": [{ "key": "fussball", "label": "Fußball" }],
+  "all": [{ "key": "fussball", "label": "Fußball" }, { "key": "yoga", "label": "Yoga" }]
+}
+```
+
+## Anmeldung
+
+### `POST /api/v1/auth/code`
+
+Eingabe `{ "email": "anna@example.de" }`. Schickt eine Mail mit einem
+sechsstelligen Code (10 Minuten gültig) und dem Anmeldelink der Webseite.
+
+- 200 `{ "ok": true }`, gleich für alle Adressen. Es verrät nicht, ob es ein
+  Konto gibt.
+- Nur in der Entwicklung ohne Versanddienst steht der Code zusätzlich in der
+  Antwort: `{ "ok": true, "dev_code": "123456" }`.
+- 400 mit `field: "email"` bei ungültiger Adresse.
+- 429 nach drei Codes in 30 Minuten je Adresse oder zehn je IP in einer Stunde.
+- 503, wenn in Produktion kein Versanddienst eingerichtet ist.
+
+### `POST /api/v1/auth/token`
+
+Eingabe `{ "email": "anna@example.de", "code": "123456" }`. Leerzeichen im Code
+sind egal. Es gilt nur der zuletzt angeforderte Code, und nur einmal. Nach fünf
+falschen Versuchen ist er verbraucht.
+
+```json
+{
+  "token": "Zq3…",
+  "user": { "id": "5e0d…", "email": "anna@example.de", "display_name": "anna" },
+  "needs_name": true
+}
+```
+
+`needs_name` ist wahr, wenn das Konto gerade neu angelegt wurde. Sein
+vorläufiger Name ist der Teil der Adresse vor dem @, deshalb fragt die App nach
+einem Namen. Fehler: 400 mit `field: "code"` und Text wie „Der Code stimmt
+nicht.“, „Der Code gilt nicht mehr. Fordere bitte einen neuen an.“ oder „Zu viele
+Fehlversuche. Fordere bitte einen neuen Code an.“
+
+### `POST /api/v1/auth/logout`
+
+Angemeldet. Der Token gilt danach nicht mehr. Antwort `{ "ok": true }`, auch
+wenn er schon ungültig war.
+
+## Eigenes Konto
+
+### `GET /api/v1/me`
+
+Angemeldet. `{ "id": "5e0d…", "email": "anna@example.de", "display_name": "Anna" }`
+
+### `PATCH /api/v1/me`
+
+Angemeldet. Eingabe `{ "display_name": "Anna" }`, 2 bis 60 Zeichen. Antwort wie
+`GET /api/v1/me`. Fehler 400 mit `field: "display_name"`.
+
+### `DELETE /api/v1/me`
+
+Angemeldet. Löscht das Konto mit derselben Logik wie die Webseite: eigene
+künftige Termine werden abgesagt und alle Zugesagten benachrichtigt, eigene
+Zusagen werden zurückgezogen (Wartende rücken nach), Sitzungen, Anmeldecodes,
+Posteingang und Postausgang verschwinden. Vergangene Termine bleiben mit
+„Gelöschtes Konto“ stehen. Antwort `{ "ok": true }`. Schlägt es fehl: 500, das
+Konto besteht weiter.
+
+### `GET /api/v1/me/events`
+
+Angemeldet. Eigene Termine: selbst angelegt, zugesagt oder auf der Warteliste.
+Kommende und laufende (bis drei Stunden nach Beginn), auch abgesagte, damit man
+die Absage sieht. Aufsteigend nach Beginn, höchstens 100.
+
+```json
+{
+  "events": [
+    {
+      "id": "7d2f…",
+      "title": "Fußball",
+      "activity": "Fußball",
+      "activity_label": "Fußball",
+      "starts_at": "2026-09-12T16:30:00Z",
+      "going": 3,
+      "max_participants": 10,
+      "status": "active",
+      "place": { "id": "1b0c…", "name": "Bolzplatz Ohligs" },
+      "my_status": "waiting",
+      "is_mine": false
+    }
+  ]
+}
+```
+
+## Termine anlegen, ändern, zusagen
+
+Alle Antworten mit Termin haben die Form von `GET /api/v1/events/:id`.
+
+### `POST /api/v1/events`
+
+Angemeldet. Dieselben Regeln wie das Formular der Webseite.
+
+```json
+{
+  "place_id": "0b1c1c0e-6f0e-4f55-9a53-2f5b1b6d9d11",
+  "activity": "Fußball",
+  "title": "5 gegen 5",
+  "description": null,
+  "starts_at": "2026-09-12T16:30:00Z",
+  "duration_min": 90,
+  "max_participants": 10,
+  "min_participants": null,
+  "force": false
+}
+```
+
+- Pflicht: `place_id`, `activity` (2 bis 60 Zeichen, frei wählbar),
+  `starts_at` (nicht in der Vergangenheit). `duration_min` 15 bis 600, ohne
+  Angabe 90. `max_participants` und `min_participants` 2 bis 200 oder `null`,
+  die Wunschzahl nicht über der Höchstzahl.
+- Termine sind immer öffentlich. „Nur mit Link“ gibt es nur auf der Webseite.
+- 201 mit dem neuen Termin. Wer anlegt, ist automatisch dabei.
+- 409, wenn sich am selben Ort ein öffentlicher Termin überschneidet, und
+  `force` nicht wahr ist. Es wird nichts gesperrt, die App bietet Anschließen
+  oder trotzdem Anlegen an:
+
+  ```json
+  { "error": "Hier ist zu der Zeit schon etwas los.", "conflicts": [ { "id": "…", "title": "Fußball", "activity": "Fußball", "activity_label": "Fußball", "starts_at": "…", "going": 6, "max_participants": null, "status": "active" } ] }
+  ```
+
+- 400 mit `field` bei ungültiger Eingabe, 429 bei mehr als 10 Terminen am Tag.
+
+### `PATCH /api/v1/events/:id`
+
+Angemeldet, nur wer den Termin angelegt hat (sonst 403). Felder wie beim
+Anlegen ohne `place_id` und `force`. Nicht angegebene Felder bleiben, `null`
+leert ein freiwilliges Feld. Abgesagte oder vorbei: 400. Die Höchstzahl darf
+nicht unter der Zahl der Zusagen liegen (400, `field: "max_participants"`).
+Wird sie größer, rücken Wartende nach. Ändern sich Beginn oder Dauer, bekommen
+alle Zugesagten und Wartenden eine Nachricht.
+
+### `POST /api/v1/events/:id/join`
+
+Angemeldet. Eingabe optional `{ "message": "Komme 10 Minuten später" }`. Ist
+der Termin voll, landet man auf der Warteliste, `my_status` ist dann
+`waiting`. Abgesagt oder vorbei: 400.
+
+### `POST /api/v1/events/:id/leave`
+
+Angemeldet. Absagen. Der Nächste auf der Warteliste rückt automatisch nach und
+bekommt eine Nachricht.
+
+### `POST /api/v1/events/:id/cancel`
+
+Angemeldet, nur wer den Termin angelegt hat (sonst 403). Eingabe optional
+`{ "reason": "Es regnet" }`. Alle Zugesagten und Wartenden bekommen eine
+Nachricht. Schon abgesagt oder vorbei: 400.
+
+## `POST /api/v1/reports`
+
+Etwas melden. Geht auch ohne Anmeldung. Eingabe
+`{ "target_type": "event", "target_id": "7d2f…", "reason": "Beleidigender Titel" }`.
+`target_type` ist `event`, `user`, `place` oder `comment`. Antwort 201
+`{ "ok": true }`. Ohne Grund 400, angemeldet höchstens 20 Meldungen am Tag (429).

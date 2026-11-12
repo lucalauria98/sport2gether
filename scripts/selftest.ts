@@ -575,6 +575,153 @@ check('Termin-Kurzform: Status und Zusagen', [summary.status, summary.going], [
   (await ev.counts(eventId)).going,
 ])
 
+// --- Anmeldung per Code (App) ---------------------------------------------
+
+console.log('\nAnmeldung per Code')
+
+await exec('delete from login_token')
+const codeMail = 'neu-in-der-app@test.local'
+const issued = await authMod.createLoginToken(codeMail, null)
+check('Code hat sechs Ziffern', /^\d{6}$/.test(issued!.code), true)
+check('Code steht nur als Hash in der Datenbank', (await queryOne<{ n: number }>('select count(*)::int as n from login_token where code_hash = $1', [issued!.code]))!.n, 0)
+const wrongCode = issued!.code === '000000' ? '111111' : '000000'
+const r1 = await authMod.redeemLoginCode(codeMail, wrongCode)
+check('Falscher Code', r1.ok ? 'ok' : r1.error, 'Der Code stimmt nicht.')
+check('Kein Code mit Buchstaben', (await authMod.redeemLoginCode(codeMail, 'abcdef')).ok, false)
+const r2 = await authMod.redeemLoginCode(codeMail, ` ${issued!.code.slice(0, 3)} ${issued!.code.slice(3)} `)
+check('Richtiger Code, auch mit Leerzeichen', r2.ok, true)
+check('Neues Konto heisst wie der Teil vor dem @', r2.ok ? [r2.created, r2.user.display_name] : null, [true, 'neu-in-der-app'])
+const appToken = r2.ok ? r2.token : ''
+check('Token gehoert zum Konto', (await authMod.userFromToken(appToken))?.email, codeMail)
+check('Code gilt nur einmal', (await authMod.redeemLoginCode(codeMail, issued!.code)).ok, false)
+check('Bearer wird gelesen', authMod.bearerToken('Bearer abc.def_1'), 'abc.def_1')
+check('Anderes Schema zaehlt nicht', authMod.bearerToken('Basic abc'), null)
+
+const again = await authMod.createLoginToken(codeMail, null)
+const r3 = await authMod.redeemLoginCode(codeMail, again!.code)
+check('Zweite Anmeldung: kein neues Konto', r3.ok ? r3.created : null, false)
+
+// Fuenf Fehlversuche, danach hilft auch der richtige Code nicht mehr
+await exec('delete from login_token')
+const locked = await authMod.createLoginToken('sperre@test.local', null)
+const bad = locked!.code === '000000' ? '111111' : '000000'
+let lastError = ''
+for (let i = 0; i < authMod.CODE_MAX_ATTEMPTS; i++) {
+  const r = await authMod.redeemLoginCode('sperre@test.local', bad)
+  lastError = r.ok ? '' : r.error
+}
+check('Fuenfter Fehlversuch sperrt', lastError.includes('Zu viele Fehlversuche'), true)
+check('Danach hilft der richtige Code nicht', (await authMod.redeemLoginCode('sperre@test.local', locked!.code)).ok, false)
+
+// Abgelaufen: der Code gilt 10 Minuten, auch wenn der Link 30 gilt
+const late = await authMod.createLoginToken('spaet@test.local', null)
+await exec(`update login_token set created_at = now() - interval '11 minutes' where email = 'spaet@test.local'`)
+const r4 = await authMod.redeemLoginCode('spaet@test.local', late!.code)
+check('Code nach 11 Minuten abgelaufen', r4.ok ? 'ok' : r4.error.includes('gilt nicht mehr'), true)
+
+// Nur der letzte Code zaehlt
+const first = await authMod.createLoginToken('zwei@test.local', null)
+await exec(`update login_token set created_at = now() - interval '1 minute' where email = 'zwei@test.local'`)
+const second = await authMod.createLoginToken('zwei@test.local', null)
+check('Aelterer Code gilt nicht mehr, wenn ein neuer da ist', first!.code === second!.code || !(await authMod.redeemLoginCode('zwei@test.local', first!.code)).ok, true)
+check('Neuer Code gilt', (await authMod.redeemLoginCode('zwei@test.local', second!.code)).ok, true)
+
+check('Unbekannte Adresse: gleiche Antwort wie abgelaufen', (await authMod.redeemLoginCode('nie@test.local', '123456')).ok, false)
+await authMod.deleteSession(appToken)
+check('Nach dem Abmelden gilt der Token nicht mehr', await authMod.userFromToken(appToken), null)
+check('Name zu kurz', authMod.displayNameError('A'), 'Bitte gib einen Namen mit mindestens zwei Zeichen an.')
+check('Name passt', authMod.displayNameError('Anna'), null)
+
+// --- Termine anlegen und aendern (Web und App gemeinsam) ---------------------
+
+console.log('\nTermine anlegen und aendern')
+
+const ew = await import('../src/lib/event-write.ts')
+const annaU = { id: anna, is_admin: false }
+const benU = { id: ben, is_admin: false }
+const inTwoDays = new Date(Date.now() + 2 * 86_400_000)
+const base = {
+  activity: 'Volleyball',
+  starts_at: inTwoDays.toISOString(),
+  duration_min: 60,
+  max_participants: 2,
+}
+
+const past = ew.parseEventInput({ ...base, starts_at: new Date(Date.now() - 3_600_000).toISOString() })
+check('Vergangenheit: Fehler am Feld starts_at', past.ok ? null : [past.field, past.error], ['starts_at', 'Der Zeitpunkt liegt in der Vergangenheit.'])
+const minMax = ew.parseEventInput({ ...base, min_participants: 5, max_participants: 3 })
+check('Wunschzahl ueber Hoechstzahl: Fehler am Feld', minMax.ok ? null : minMax.field, 'min_participants')
+const tooShort = ew.parseEventInput({ ...base, duration_min: 5 })
+check('Zu kurz: deutsche Meldung am Feld', tooShort.ok ? null : [tooShort.field, tooShort.error], ['duration_min', 'Ein Termin dauert mindestens 15 Minuten.'])
+const noActivity = ew.parseEventInput({ ...base, activity: '' })
+check('Ohne Aktivitaet', noActivity.ok ? null : noActivity.field, 'activity')
+check('Formularwerte als Strings gehen', ew.parseEventInput({ ...base, duration_min: '90', max_participants: '' }).ok, true)
+const fromJson = ew.parseEventInput({ ...base, max_participants: null, title: null })
+check('JSON mit null: freiwillige Felder leer', fromJson.ok ? [fromJson.data.max_participants, fromJson.data.title] : null, [null, null])
+
+check('Unbekannter Ort', await ew.createEvent(annaU, '00000000-0000-4000-8000-000000000000', base, false), { ok: false, error: 'Diesen Ort gibt es nicht mehr.', field: 'place_id' })
+check('Gleicher ungueltiger Termin scheitert ueber createEvent mit derselben Meldung', await ew.createEvent(annaU, place!.id, { ...base, duration_min: 5 }, false), { ok: false, error: 'Ein Termin dauert mindestens 15 Minuten.', field: 'duration_min' })
+
+const made = await ew.createEvent(annaU, place!.id, base, false)
+check('Anlegen klappt', made.ok, true)
+const madeId = made.ok ? made.id : ''
+check('Wer anlegt, ist dabei', (await ev.myRsvp(madeId, anna))?.status, 'in')
+const clash = await ew.createEvent(benU, place!.id, { ...base, starts_at: new Date(inTwoDays.getTime() + 30 * 60_000).toISOString() }, false)
+check('Ueberschneidung: Konflikt statt Anlegen', 'conflicts' in clash ? clash.conflicts.map((c) => c.id) : null, [madeId])
+const forced = await ew.createEvent(benU, place!.id, { ...base, starts_at: new Date(inTwoDays.getTime() + 30 * 60_000).toISOString() }, true)
+check('Mit force trotzdem angelegt', forced.ok, true)
+
+// Zusagen ueber dieselbe Logik wie die App: Hoechstzahl 2
+check('Ben sagt zu', await ev.joinEvent(madeId, ben, null), 'in')
+check('Cem landet auf der Warteliste', await ev.joinEvent(madeId, cem, null), 'waiting')
+const detailCem = await api.eventDetail((await ev.getEvent(madeId))!, (await authMod.userFromToken((await (async () => { const t = await authMod.createLoginToken('cem@test.local', null); const r = await authMod.redeemLoginCode('cem@test.local', t!.code); return r.ok ? r.token : '' })())))!)
+check('API: Cem sieht, dass er wartet', [detailCem.my_status, detailCem.can_edit, detailCem.waiting], ['waiting', false, 1])
+check('API: Namen der Teilnehmenden', (detailCem.participants as { name: string }[]).map((p) => p.name), ['Anna', 'Ben', 'Cem'])
+const anon = await api.eventDetail((await ev.getEvent(madeId))!, null)
+check('API ohne Anmeldung: keine Namen', [anon.signed_in, anon.participants.length, anon.my_status], [false, 0, null])
+
+check('Ben darf Annas Termin nicht aendern', await ew.updateEvent(benU, madeId, { duration_min: 90 }), { ok: false, error: 'Nur wer den Termin angelegt hat, kann ihn ändern.', status: 403 })
+const below = await ew.updateEvent(annaU, madeId, { max_participants: 1 })
+check('Hoechstzahl unter Zusagen geht nicht', below.ok ? null : below.field, 'max_participants')
+await exec('delete from notification')
+const later = new Date(inTwoDays.getTime() + 3_600_000)
+check('Anna verschiebt und erhoeht auf 3', await ew.updateEvent(annaU, madeId, { starts_at: later.toISOString(), max_participants: 3 }), { ok: true })
+check('Warteliste rueckt nach', (await ev.myRsvp(madeId, cem))?.status, 'in')
+const changedFor = await query<{ user_id: string }>(`select user_id from notification where kind = 'changed' order by user_id`)
+check('Neue Zeit: Ben und Cem erfahren es, Anna nicht', changedFor.map((r) => r.user_id).sort(), [ben, cem].sort())
+const kept = (await ev.getEvent(madeId))!
+check('Nicht angegebene Felder bleiben', [kept.activity, kept.duration_min, kept.visibility], ['Volleyball', 60, 'public'])
+check('Titel leeren mit null', await ew.updateEvent(annaU, madeId, { title: null }), { ok: true })
+
+const mine = await ev.myEvents(cem)
+check('Meine Termine: Cem sieht den Termin', mine.map((e) => [e.id, e.my_status]).find((x) => x[0] === madeId), [madeId, 'in'])
+await ev.leaveEvent(madeId, cem)
+check('Nach dem Absagen nicht mehr in Meine Termine', (await ev.myEvents(cem)).some((e) => e.id === madeId), false)
+check('Angelegte stehen auch ohne Zusage drin', (await ev.myEvents(anna)).some((e) => e.id === madeId), true)
+
+const old = await queryOne<{ id: string }>(
+  `insert into event (place_id, creator_id, activity, starts_at, duration_min, share_slug)
+   values ($1, $2, 'Fußball', now() - interval '5 hours', 60, 'vorbei-1') returning id`,
+  [place!.id, anna],
+)
+let pastJoin = ''
+try { await ev.joinEvent(old!.id, ben, null) } catch (e) { pastJoin = (e as Error).message }
+check('Vorbei: keine Zusage mehr', pastJoin, 'Dieser Termin ist schon vorbei.')
+check('Vorbei: nicht mehr aendern', await ew.updateEvent(annaU, old!.id, { duration_min: 90 }), { ok: false, error: 'Dieser Termin ist schon vorbei.' })
+
+// --- Melden und Aktivitaeten ------------------------------------------------
+
+console.log('\nMelden und Aktivitaeten')
+
+const rep = await import('../src/lib/reports.ts')
+check('Melden ohne Grund', await rep.createReport(null, 'event', madeId, '  '), { ok: false, error: 'Bitte schreib kurz, was nicht stimmt.', status: 400 })
+check('Melden unbekannter Art', (await rep.createReport(null, 'kuchen', madeId, 'x')).ok, false)
+check('Melden ohne Konto geht', await rep.createReport(null, 'event', madeId, 'Beleidigender Titel'), { ok: true })
+check('Meldung steht in der Tabelle', (await queryOne<{ n: number }>(`select count(*)::int as n from report where target_id = $1`, [madeId]))!.n, 1)
+const actMod = await import('../src/lib/activities.ts')
+check('Bolzplatz schlaegt Fussball vor', actMod.activitiesForFeatures(['fussball']).map((a) => a.key).includes('fussball'), true)
+check('Ohne Ausstattung kein Vorschlag', actMod.activitiesForFeatures([]).length, 0)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()
