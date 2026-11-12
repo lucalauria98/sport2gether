@@ -169,7 +169,10 @@ export default async function ProfilePage({
                 className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-2 text-sm"
               >
                 <span>
-                  <span className="font-medium">{(s.radius_m ?? 0) / 1000} km Umkreis</span>
+                  <span className="font-medium">
+                    {s.label ? `${s.label}: ` : ''}
+                    {(s.radius_m ?? 0) / 1000} km Umkreis
+                  </span>
                   <span className="text-muted">
                     {' '}
                     · {s.activities.length === 0 ? 'alle Aktivitäten' : s.activities.map(activityLabel).join(', ')}

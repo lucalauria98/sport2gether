@@ -19,6 +19,8 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
     var myStatus: String? = nil
     /// Nur bei "Meine Termine": selbst angelegt
     var isMine: Bool? = nil
+    /// Nur bei "In deiner Naehe": Entfernung zur naechsten Gegend
+    var distanceM: Int? = nil
 
     var isCancelled: Bool { status == "cancelled" }
 
@@ -29,11 +31,12 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         case maxParticipants = "max_participants"
         case myStatus = "my_status"
         case isMine = "is_mine"
+        case distanceM = "distance_m"
     }
 
     init(id: String, title: String, activityLabel: String, startsAt: Date, going: Int,
          maxParticipants: Int?, place: PlaceRef, status: String = "active",
-         myStatus: String? = nil, isMine: Bool? = nil) {
+         myStatus: String? = nil, isMine: Bool? = nil, distanceM: Int? = nil) {
         self.id = id
         self.title = title
         self.activityLabel = activityLabel
@@ -44,6 +47,7 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         self.status = status
         self.myStatus = myStatus
         self.isMine = isMine
+        self.distanceM = distanceM
     }
 
     init(from decoder: Decoder) throws {
@@ -58,6 +62,7 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? "active"
         myStatus = try c.decodeIfPresent(String.self, forKey: .myStatus)
         isMine = try c.decodeIfPresent(Bool.self, forKey: .isMine)
+        distanceM = try c.decodeIfPresent(Int.self, forKey: .distanceM)
     }
 }
 

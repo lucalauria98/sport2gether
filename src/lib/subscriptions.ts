@@ -21,6 +21,10 @@ export type Subscription = {
   lon: number | null
   radius_m: number | null
   activities: string[]
+  /** Name der Gegend aus der App ("Zuhause"), sonst leer */
+  label: string | null
+  /** 'web' oder 'app' */
+  origin: string
   created_at: Date
 }
 

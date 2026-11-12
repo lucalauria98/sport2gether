@@ -104,6 +104,28 @@ Laufende Termine bleiben bis drei Stunden nach Beginn in der Liste.
 }
 ```
 
+## `POST /api/v1/events/nearby`
+
+„In deiner Nähe“: kommende öffentliche Termine in den Gegenden der App,
+aufsteigend nach Beginn, höchstens 100. POST, weil die Gegenden im Rumpf stehen;
+gespeichert wird dabei nichts. Abgesagte Termine und „nur mit Link“ fehlen.
+
+```json
+{
+  "areas": [
+    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5,
+      "favorites": ["fussball"], "favorites_radius_km": 20 }
+  ]
+}
+```
+
+Ein Termin gehört dazu, wenn sein Ort im Umkreis `radius_km` einer Gegend
+liegt, oder wenn seine Aktivität in `favorites` steht und der Ort im Umkreis
+`favorites_radius_km` liegt. Die Regeln der Gegenden stehen bei
+`PUT /api/v1/me/areas`. Antwort wie `GET /api/v1/events`, dazu je Termin
+`distance_m` (Entfernung zur nächsten passenden Gegend in Metern), `my_status`
+(angemeldet: `in`, `waiting` oder `null`) und `is_mine`.
+
 ## `GET /api/v1/events/:id`
 
 Ein Termin. Auch Termine mit Sichtbarkeit „nur mit Link“ sind über ihre Id
@@ -231,6 +253,37 @@ Zusagen werden zurückgezogen (Wartende rücken nach), Sitzungen, Anmeldecodes,
 Posteingang und Postausgang verschwinden. Vergangene Termine bleiben mit
 „Gelöschtes Konto“ stehen. Antwort `{ "ok": true }`. Schlägt es fehl: 500, das
 Konto besteht weiter.
+
+### `GET /api/v1/me/areas`
+
+Angemeldet. Die Gegenden, für die man bei neuen Terminen eine Nachricht bekommt
+(Posteingang und Mail). Form wie unten, sonst `{ "areas": [] }`.
+
+### `PUT /api/v1/me/areas`
+
+Angemeldet. Ersetzt die Gegenden aus der App. Eine leere Liste heißt: keine
+Nachrichten mehr für Gegenden. Umkreis-Abos der Webseite und gefolgte Orte
+bleiben unberührt.
+
+```json
+{
+  "areas": [
+    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5,
+      "favorites": ["fussball", "tennis"], "favorites_radius_km": 20 },
+    { "label": "Arbeit", "lat": 51.2, "lon": 7.05, "radius_km": 2,
+      "favorites": [], "favorites_radius_km": null }
+  ]
+}
+```
+
+- Höchstens 5 Gegenden. `radius_km` und `favorites_radius_km` 1 bis 50.
+- `lat` und `lon` werden auf zwei Nachkommastellen gerundet (etwa 1 km).
+- `favorites` sind Schlüssel aus `GET /api/v1/activities`, unbekannte fallen
+  weg. Ist `favorites_radius_km` nicht größer als `radius_km` oder sind keine
+  Sportarten gewählt, fallen beide weg.
+- `label` bis 40 Zeichen, leer wird „Gegend“.
+- Antwort: die gespeicherten Gegenden, gerundet. Ungültig: 400 mit
+  `field: "areas"`.
 
 ### `GET /api/v1/me/events`
 

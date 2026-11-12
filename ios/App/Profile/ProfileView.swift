@@ -4,6 +4,7 @@ import SwiftUI
 /// in der App und einen Link zur Datenschutzerklaerung.
 struct ProfileView: View {
     @Environment(Session.self) private var session
+    @Environment(AreaStore.self) private var areas
     @State private var showLogin = false
     @State private var confirmDelete = false
     @State private var deleting = false
@@ -17,6 +18,19 @@ struct ProfileView: View {
                     signedIn
                 } else {
                     signedOut
+                }
+
+                Section("Deine Gegenden") {
+                    NavigationLink {
+                        AreasView()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(areas.areas) { area in
+                                Text("**\(area.label)**, \(area.summary)").font(.subheadline)
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("profile.areas")
                 }
 
                 Section("Rechtliches") {

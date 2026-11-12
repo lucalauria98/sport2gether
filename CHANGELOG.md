@@ -7,6 +7,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **iPhone-App: Startseite „In deiner Nähe“ statt Karte**: Beim ersten Start
+  gibt man seine Postleitzahl ein oder tippt „Meinen Standort verwenden“ und
+  wählt einen Umkreis (1 bis 50 km). Die Startseite zeigt dann die kommenden
+  Termine in diesem Umkreis mit Entfernung. Im Profil unter „Deine Gegenden“
+  lassen sich weitere Orte hinzufügen, etwa die Arbeit, und je Ort
+  Lieblingssportarten mit größerem Umkreis („Fußball bis 20 km“). Wer
+  angemeldet ist, bekommt bei neuen Terminen in seinen Gegenden eine
+  Nachricht; das lässt sich abschalten. Die Karte öffnet sich über den Knopf
+  oben rechts und zeigt den Umkreis als Kreis. Tabs: In der Nähe, Meine
+  Termine, Neu, Profil. Der Standort wird nur einmal bestimmt und auf etwa
+  einen Kilometer gerundet.
 - **iPhone-App: Anmelden und Zusagen**: Auf der Terminseite steht unten groß
   „Zusagen“. Wer nicht angemeldet ist, gibt seine E-Mail-Adresse ein, bekommt
   einen sechsstelligen Code und tippt ihn ein (Einfügen aus der Mail geht). Neue
@@ -22,8 +33,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   trotzdem anzulegen. Fehler stehen am betroffenen Feld. Wer einen Termin
   angelegt hat, kann ihn ändern oder absagen; bei neuer Zeit oder Absage
   bekommen alle Beteiligten eine Nachricht.
-- **iPhone-App: Meine Termine, Konto und Melden**: Im Tab „Termine“ zeigt
-  „Meine“ alles, wo man dabei ist, wartet oder was man angelegt hat, auch
+- **iPhone-App: Meine Termine, Konto und Melden**: Der Tab „Meine Termine“
+  zeigt alles, wo man dabei ist, wartet oder was man angelegt hat, auch
   Abgesagtes. Im Profil lassen sich der Name ändern, abmelden und das Konto
   löschen (mit Rückfrage, gleiche Wirkung wie auf der Webseite). Termine und
   Personen lassen sich melden, auch ohne Anmeldung. Impressum, Datenschutz und
@@ -106,6 +117,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   einen eigenen Pool öffnet.
 
 ### Geändert
+- **Umkreis-Abos mit Namen**: Gegenden aus der App erscheinen im Profil der
+  Webseite mit ihrem Namen („Arbeit: 2 km Umkreis“). Sie lösen dieselben
+  Nachrichten aus wie Umkreis-Abos der Webseite.
 - **Anmeldemail mit Code**: Die Mail enthält jetzt zusätzlich zum Link einen
   sechsstelligen Code für die App. Er gilt 10 Minuten und nach fünf falschen
   Versuchen nicht mehr. Code und Link gelten zusammen nur einmal.

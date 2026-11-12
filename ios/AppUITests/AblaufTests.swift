@@ -10,13 +10,16 @@ import XCTest
 final class AblaufTests: XCTestCase {
     var app: XCUIApplication!
 
-    /// Startet die App abgemeldet gegen den lokalen Server.
-    private func start() {
+    /// Startet die App abgemeldet gegen den lokalen Server. Mit Gegend
+    /// Solingen-Ohligs, 5 km, sonst beginnt sie mit dem ersten Start.
+    private func start(withArea: Bool = true) {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchEnvironment["API_BASE_URL"] =
             ProcessInfo.processInfo.environment["UITEST_API_BASE_URL"] ?? "http://localhost:3000"
         app.launchEnvironment["UITEST_RESET"] = "1"
+        app.launchEnvironment["UITEST_FAKE_PLACES"] = "1"
+        if withArea { app.launchEnvironment["UITEST_AREA"] = "51.17,7.01,5,Ohligs" }
         app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
     }
@@ -26,9 +29,10 @@ final class AblaufTests: XCTestCase {
     /// Termine → Termin → Zusagen → Anmeldung mit Code und Name → dabei → Absagen
     func testZusagenMitAnmeldungUndAbsagen() {
         start()
-        app.tabBars.buttons["Termine"].tap()
-        // Erste Zelle mit Knopf, die Tagesueberschriften sind auch Zellen
-        let firstEvent = app.cells.buttons.firstMatch
+        // Startseite "In deiner Naehe"; erste Zelle ist die Gegend, dann Tage
+        XCTAssertTrue(element("nearby.areas").waitForExistence(timeout: 10))
+        snapshot("0-naehe")
+        let firstEvent = app.cells.buttons.matching(NSPredicate(format: "label CONTAINS 'dabei'")).firstMatch
         XCTAssertTrue(firstEvent.waitForExistence(timeout: 10), "Keine Termine. Lief npm run db:seed?")
         firstEvent.tap()
 
@@ -108,8 +112,7 @@ final class AblaufTests: XCTestCase {
         app.buttons["Fertig"].tap()
 
         // Meine Termine zeigt den abgesagten Termin
-        app.tabBars.buttons["Termine"].tap()
-        app.segmentedControls.buttons["Meine"].tap()
+        app.tabBars.buttons["Meine Termine"].tap()
         XCTAssertTrue(app.staticTexts["\(title) neu"].waitForExistence(timeout: 10), "Fehlt in Meine Termine")
         snapshot("7-meine")
 
@@ -120,20 +123,79 @@ final class AblaufTests: XCTestCase {
     /// Ohne Anmeldung: Karte, Ort, Termin lesen und Rechtstexte finden
     func testLesenOhneAnmeldung() {
         start()
+        // Karte nur auf Wunsch, ueber den Knopf oben rechts
+        element("nearby.map").tap()
         tapSomePin()
         XCTAssertTrue(app.buttons["place.create"].waitForExistence(timeout: 10), "Ortsseite kam nicht")
         snapshot("0-ort")
-        app.buttons["Schließen"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["map.done"].waitForExistence(timeout: 5))
+        snapshot("0-karte")
+        app.buttons["map.done"].tap()
 
-        app.tabBars.buttons["Termine"].tap()
-        app.segmentedControls.buttons["Meine"].tap()
-        XCTAssertTrue(app.buttons["Anmelden"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Meine Termine"].tap()
+        XCTAssertTrue(app.buttons["mine.signIn"].waitForExistence(timeout: 5))
 
         app.tabBars.buttons["Profil"].tap()
         XCTAssertTrue(element("profile.signedOut").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Datenschutz"].exists)
         XCTAssertTrue(app.buttons["Nutzungsbedingungen"].exists)
         XCTAssertTrue(app.buttons["Impressum"].exists)
+    }
+
+    /// Erster Start: Postleitzahl, Umkreis, Startseite. Dann im Profil eine
+    /// zweite Gegend mit Fussball weiter weg.
+    func testErsterStartMitPostleitzahl() {
+        start(withArea: false)
+        let plz = app.textFields["area.postalCode"]
+        XCTAssertTrue(plz.waitForExistence(timeout: 10), "Erster Start fragt nicht nach dem Ort")
+        snapshot("e1-erster-start")
+        plz.tap()
+        plz.typeText("00000")
+        app.buttons["area.search"].tap()
+        XCTAssertTrue(element("area.error").waitForExistence(timeout: 5), "Falsche PLZ ohne Meldung")
+
+        plz.tap()
+        plz.typeText(XCUIKeyboardKey.delete.rawValue.repeating(5) + "42697")
+        app.buttons["area.search"].tap()
+        let place = element("area.place")
+        XCTAssertTrue(place.waitForExistence(timeout: 5), "Ort nicht gefunden")
+        XCTAssertTrue(place.label.contains("Solingen-Ohligs") || app.staticTexts["Solingen-Ohligs"].exists,
+                      "Falscher Ort: \(place.label)")
+        app.buttons["10 km"].tap()
+        snapshot("e2-umkreis")
+        app.buttons["area.save"].tap()
+
+        XCTAssertTrue(element("nearby.areas").waitForExistence(timeout: 10), "Startseite kam nicht")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '10 km'")).firstMatch.exists)
+        XCTAssertTrue(app.cells.buttons.matching(NSPredicate(format: "label CONTAINS 'dabei'")).firstMatch
+            .waitForExistence(timeout: 10), "Keine Termine im Umkreis")
+        snapshot("e3-naehe")
+
+        // Zweite Gegend: Arbeit, Fussball bis 20 km
+        app.tabBars.buttons["Profil"].tap()
+        element("profile.areas").tap()
+        element("areas.add").tap()
+        let plz2 = app.textFields["area.postalCode"]
+        XCTAssertTrue(plz2.waitForExistence(timeout: 5))
+        plz2.tap()
+        plz2.typeText("42651")
+        app.buttons["area.search"].tap()
+        let label = app.textFields["area.label"]
+        XCTAssertTrue(label.waitForExistence(timeout: 5))
+        label.tap()
+        label.typeText(XCUIKeyboardKey.delete.rawValue.repeating(20) + "Arbeit")
+        app.buttons["2 km"].tap()
+        element("area.favorites").tap()
+        let football = app.buttons["sport.fussball"]
+        XCTAssertTrue(football.waitForExistence(timeout: 10), "Sportarten kamen nicht")
+        football.tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        snapshot("e4-zweite-gegend")
+        scrollTo("area.save").tap()
+        XCTAssertTrue(app.staticTexts["Arbeit"].waitForExistence(timeout: 5), "Zweite Gegend fehlt")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fußball bis'")).firstMatch.exists)
+        snapshot("e5-gegenden")
     }
 
     // MARK: Hilfen
@@ -248,4 +310,8 @@ final class AblaufTests: XCTestCase {
         }
         return false
     }
+}
+
+private extension String {
+    func repeating(_ n: Int) -> String { String(repeating: self, count: n) }
 }

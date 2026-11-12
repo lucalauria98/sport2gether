@@ -175,6 +175,12 @@ create table if not exists subscription (
   check (place_id is not null or (lat is not null and lon is not null and radius_m is not null))
 );
 create index if not exists subscription_user_idx on subscription(user_id);
+-- Gegenden aus der App ("Zuhause", "Arbeit"): Name und Herkunft. Die App
+-- ersetzt beim Speichern nur ihre eigenen Abos (origin = 'app'), die der
+-- Webseite bleiben. Punkte aus der App sind auf zwei Stellen gerundet
+-- (etwa 1 km), es ist ein selbst gewaehlter Ort, kein Aufenthalt (L4).
+alter table subscription add column if not exists label text;
+alter table subscription add column if not exists origin text not null default 'web';
 create index if not exists subscription_place_idx on subscription(place_id);
 
 -- ---------------------------------------------------------------------------

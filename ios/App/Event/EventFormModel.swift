@@ -1,6 +1,6 @@
 import Foundation
 
-struct Activity: Decodable, Hashable, Sendable {
+struct Activity: Codable, Hashable, Sendable {
     let key: String
     let label: String
 }

@@ -1,21 +1,9 @@
 import MapKit
 import SwiftUI
 
-/// Tab "Karte": Sportplaetze, ein Tipp oeffnet den Ort.
-struct PlacesMapView: View {
-    @State private var selected: PlacePin?
-
-    var body: some View {
-        PlacesMap { selected = $0 }
-            .sheet(item: $selected) { pin in
-                PlaceSheet(placeID: pin.id, fallbackName: pin.name)
-                    .presentationDetents([.medium, .large])
-            }
-    }
-}
-
-/// Karte mit Orten. Laedt bei jeder Bewegung und nach jeder Aenderung neu,
-/// damit neue Termine gleich als Zahl am Ort stehen.
+/// Karte mit Orten und dem Umkreis der eigenen Gegenden. Laedt bei jeder
+/// Bewegung und nach jeder Aenderung neu, damit neue Termine gleich als Zahl
+/// am Ort stehen.
 struct PlacesMap: View {
     /// Solingen-Ohligs
     static let start = MKCoordinateRegion(
@@ -23,16 +11,31 @@ struct PlacesMap: View {
         span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.04)
     )
 
+    let areas: [Area]
     let onSelect: (PlacePin) -> Void
 
     @Environment(Session.self) private var session
     @State private var model = MapModel()
-    @State private var position: MapCameraPosition = .region(Self.start)
-    @State private var lastRegion = Self.start
+    @State private var position: MapCameraPosition
+    @State private var lastRegion: MKCoordinateRegion
+
+    init(initialRegion: MKCoordinateRegion = Self.start, areas: [Area] = [],
+         onSelect: @escaping (PlacePin) -> Void) {
+        self.areas = areas
+        self.onSelect = onSelect
+        _position = State(initialValue: .region(initialRegion))
+        _lastRegion = State(initialValue: initialRegion)
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Map(position: $position) {
+                // Umkreis der eigenen Gegenden
+                ForEach(areas) { area in
+                    MapCircle(center: area.center, radius: CLLocationDistance(area.radiusKm * 1000))
+                        .foregroundStyle(.orange.opacity(0.07))
+                        .stroke(.orange.opacity(0.6), lineWidth: 2)
+                }
                 ForEach(model.pins) { pin in
                     Annotation(pin.name, coordinate: pin.coordinate, anchor: .center) {
                         // 44 pt Tippflaeche, auch wenn der Punkt selbst klein ist

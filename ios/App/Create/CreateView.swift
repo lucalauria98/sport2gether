@@ -3,6 +3,7 @@ import SwiftUI
 /// Tab "Neu": Ort auf der Karte antippen, Formular ausfuellen, fertig.
 struct CreateView: View {
     @Environment(Session.self) private var session
+    @Environment(AreaStore.self) private var areas
     @State private var picked: PlacePin?
     @State private var waitingForLogin: PlacePin?
     @State private var showLogin = false
@@ -11,7 +12,8 @@ struct CreateView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            PlacesMap(onSelect: pick)
+            PlacesMap(initialRegion: areas.areas.first?.region ?? PlacesMap.start,
+                      areas: areas.areas, onSelect: pick)
                 .safeAreaInset(edge: .top) {
                     Label("Tippe auf den Ort, an dem ihr euch trefft.", systemImage: "hand.tap")
                         .font(.subheadline.weight(.medium))

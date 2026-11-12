@@ -722,6 +722,57 @@ const actMod = await import('../src/lib/activities.ts')
 check('Bolzplatz schlaegt Fussball vor', actMod.activitiesForFeatures(['fussball']).map((a) => a.key).includes('fussball'), true)
 check('Ohne Ausstattung kein Vorschlag', actMod.activitiesForFeatures([]).length, 0)
 
+// --- Gegenden und In deiner Naehe (KONZEPT.md E19) ---------------------------
+
+console.log('\nGegenden')
+
+const ar = await import('../src/lib/areas.ts')
+const home = { label: 'Zuhause', lat: 51.166, lon: 7.0075, radius_km: 5, favorites: ['fussball'], favorites_radius_km: 20 }
+const parsedAreas = ar.parseAreas([{ ...home, lat: 51.16649, lon: 7.00751 }])
+check('Punkt wird auf etwa 1 km gerundet', parsedAreas.ok ? [parsedAreas.areas[0]!.lat, parsedAreas.areas[0]!.lon] : null, [51.17, 7.01])
+check('Umkreis ueber 50 km geht nicht', ar.parseAreas([{ ...home, radius_km: 80 }]).ok, false)
+check('Kein Array', ar.parseAreas('x').ok, false)
+check('Hoechstens fuenf Gegenden', ar.parseAreas(Array(6).fill(home)).ok, false)
+const noFav = ar.parseAreas([{ ...home, favorites_radius_km: 3 }])
+check('Kleinerer Umkreis fuer Lieblingssportarten faellt weg', noFav.ok ? [noFav.areas[0]!.favorites, noFav.areas[0]!.favorites_radius_km] : null, [[], null])
+const badFav = ar.parseAreas([{ ...home, favorites: ['fussball', 'quatsch'] }])
+check('Unbekannte Sportarten fallen weg', badFav.ok ? badFav.areas[0]!.favorites : null, ['fussball'])
+check('Ohne Namen heisst es Gegend', (ar.parseAreas([{ ...home, label: ' ' }]) as { areas: { label: string }[] }).areas[0]!.label, 'Gegend')
+
+const h = parsedAreas.ok ? parsedAreas.areas[0]! : (home as never)
+const near = { lat: 51.18, lon: 7.02, activityKey: null }
+const tenKm = { lat: 51.26, lon: 7.02, activityKey: 'fussball' }
+check('Etwa 2 km entfernt: im Umkreis', ar.distanceIfInArea(h, near) !== null, true)
+check('Etwa 10 km, Fussball: im groesseren Umkreis', ar.distanceIfInArea(h, tenKm) !== null, true)
+check('Etwa 10 km, Tennis: nicht drin', ar.distanceIfInArea(h, { ...tenKm, activityKey: 'tennis' }), null)
+check('Etwa 10 km, unbekannte Aktivitaet: nicht drin', ar.distanceIfInArea(h, { ...tenKm, activityKey: null }), null)
+check('Entfernung Ohligs - Koeln ungefaehr 26 km', Math.round(ar.distanceM(51.166, 7.0075, 50.94, 6.96) / 1000), 25)
+
+// Termine: einer am Bolzplatz (Teststrasse), einer 30 km weit weg
+const far = await queryOne<{ id: string }>(
+  `insert into place (name, lat, lon, source, features) values ('Weit weg', 51.43, 7.0, 'osm', '{fussball}') returning id`,
+)
+const farEvent = await ew.createEvent(annaU, far!.id, { ...base, activity: 'Fußball', starts_at: new Date(Date.now() + 4 * 86_400_000).toISOString() }, true)
+const nearEvent = await ew.createEvent(annaU, place!.id, { ...base, activity: 'Tischtennis', starts_at: new Date(Date.now() + 4 * 86_400_000).toISOString() }, true)
+const nearIds = (await ar.eventsInAreas([h])).map((e) => e.id)
+check('In deiner Naehe: Termin am Bolzplatz', nearEvent.ok && nearIds.includes(nearEvent.id), true)
+check('In deiner Naehe: 30 km weit weg fehlt', farEvent.ok && !nearIds.includes(farEvent.id), true)
+const wide = { ...h, favorites_radius_km: 40 }
+check('Fussball bis 40 km: der weite Termin ist dabei', farEvent.ok && (await ar.eventsInAreas([wide])).some((e) => e.id === farEvent.id), true)
+const withDistance = (await ar.eventsInAreas([h])).find((e) => nearEvent.ok && e.id === nearEvent.id)
+check('Entfernung steht dabei', typeof withDistance?.distance_m, 'number')
+
+await exec(`insert into subscription (user_id, lat, lon, radius_m) values ($1, 51.2, 7.1, 3000)`, [ben])
+const webSubs = (await queryOne<{ n: number }>(`select count(*)::int as n from subscription where user_id = $1`, [ben]))!.n
+await ar.saveAppAreas(ben, [h, { ...h, label: 'Arbeit', lat: 51.2, lon: 7.05, favorites: [], favorites_radius_km: null }])
+check('Gegenden zurueck in ihrer Form', await ar.loadAppAreas(ben), [h, { ...h, label: 'Arbeit', lat: 51.2, lon: 7.05, favorites: [], favorites_radius_km: null }])
+await ar.saveAppAreas(ben, [])
+check('Leere Liste: App-Abos weg, Web-Abos bleiben', (await query<{ origin: string }>('select origin from subscription where user_id = $1', [ben])).map((r) => r.origin), Array(webSubs).fill('web'))
+await ar.saveAppAreas(cem, [h])
+await exec('delete from notification')
+const newNear = await ew.createEvent(annaU, place!.id, { ...base, activity: 'Tischtennis', starts_at: new Date(Date.now() + 6 * 86_400_000).toISOString() }, true)
+check('Neuer Termin in der Gegend: Cem bekommt eine Nachricht', newNear.ok && (await query<{ user_id: string }>(`select user_id from notification where kind = 'new_event'`)).some((r) => r.user_id === cem), true)
+
 // --- Ende -----------------------------------------------------------------
 
 await closeDb()

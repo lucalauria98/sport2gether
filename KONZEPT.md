@@ -28,16 +28,21 @@ zu.
 **Ein Nutzertyp:** Wer in Solingen-Ohligs Freizeitsport treibt und Mitspieler
 sucht. Kein Betreiber, kein Verein, kein Admin in der App.
 
-**Ein Ablauf:** Karte → Ort → Termin → Anmeldung per Code → Zusage. Und
-andersherum: Ort → Termin anlegen.
+**Ein Ablauf:** Gegend festlegen → In deiner Nähe → Termin → Anmeldung per
+Code → Zusage. Und andersherum: Ort → Termin anlegen. Die Karte gibt es auf
+Wunsch über einen Knopf, sie ist nicht der Startbildschirm (E19).
 
 **Drin, weil Apple es verlangt:** Konto löschen in der App, Inhalte melden,
 Link zur Datenschutzerklärung.
 
-**Nicht drin, auch wenn der Server es kann:** Abos, Folgen, Kommentare,
-Posteingang, Push, Serientermine, Ort eintragen, Ausstattung korrigieren,
-Profil mit Sportarten, Suche. Diese Liste wird während des MVP **nicht
-geändert**. Neues kommt in den Ideenspeicher der ROADMAP.md.
+**Drin seit dem 2026-11-12 (E19):** Gegenden mit Umkreis, Lieblingssportarten
+mit größerem Umkreis, Nachricht bei neuen Terminen in den Gegenden.
+
+**Nicht drin, auch wenn der Server es kann:** Orten folgen, Folgen, Kommentare,
+Posteingang in der App, Push, Serientermine, Ort eintragen, Ausstattung
+korrigieren, Profil mit Sportarten, Suche. Diese Liste wird während des MVP
+**nicht geändert**, außer durch eine Entscheidung wie E19. Neues kommt in den
+Ideenspeicher der ROADMAP.md.
 
 **Fertig, wenn:** Ein Freund installiert die App über TestFlight, findet einen
 Termin und sagt zu, ohne dass jemand daneben steht und erklärt.
@@ -400,6 +405,28 @@ hässliche Version geht so früh wie möglich auf TestFlight, weil Signieren und
 Hochladen immer länger dauern als erwartet.
 
 **Kosten:** Apple-Entwicklerkonto 99 USD im Jahr, Pflicht für TestFlight.
+
+### E19 — Die App beginnt mit der eigenen Gegend, nicht mit der Karte
+
+Entschieden am 2026-11-12, ändert 1.1. Beim ersten Start legt man eine Gegend
+fest, per Postleitzahl oder einmal per Standort, mit Umkreis. Weitere Gegenden
+(Arbeit) kommen im Profil dazu, höchstens fünf. Je Gegend gibt es optional
+Lieblingssportarten mit größerem Umkreis: alles bis 5 km, Fußball bis 20 km.
+Die Startseite zeigt die kommenden Termine aus allen Gegenden mit Entfernung.
+Die Karte öffnet sich über einen Knopf oben rechts, mit dem Umkreis als Kreis.
+Wer angemeldet ist, bekommt bei neuen Terminen in seinen Gegenden eine
+Nachricht; dafür werden die Gegenden als Umkreis-Abos (E8) gespeichert.
+
+**Begründung:** Man wohnt an einem Ort und arbeitet vielleicht an einem
+zweiten. Was 400 km entfernt passiert, interessiert nicht. Eine Karte als
+Startbildschirm zeigt vor allem graue Punkte, die Liste zeigt sofort, was los
+ist. Dichte schlägt Reichweite (E1) gilt auch für den Bildschirm.
+
+**L4 bleibt gewahrt:** Der Ort ist selbst gewählt und fest, es gibt keine
+Ortung im Hintergrund. Der Standort wird nur auf Knopfdruck einmal bestimmt,
+grob auf einen Kilometer, und der Punkt wird auf zwei Nachkommastellen
+gerundet, auf dem iPhone wie auf dem Server. Auf dem Server liegt er nur, wenn
+man angemeldet ist und Nachrichten will; schaltet man sie ab, wird er gelöscht.
 
 ---
 
@@ -785,3 +812,4 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-09-04 | Version 0.3: Abschnitt 5 um Zusammenfassung zu Anlagen erweitert. E13 Wunschzahl statt Absage. E6 Folgen geplant. Abschnitt 10 um OSM-Rückfluss und Identitätsprüfung ergänzt. |
 | 2026-09-04 | Version 0.5: E8 Abos und E6 Folgen umgesetzt, Posteingang statt E-Mail. Ausstattung durch Menschen korrigierbar, Import respektiert das. |
 | 2026-11-12 | E18: iPhone-App jetzt, gebaut in senkrechten Scheiben. MVP der App in Abschnitt 1.1 eingefroren. |
+| 2026-11-12 | E19: Die App beginnt mit der eigenen Gegend und Umkreis statt mit der Karte. 1.1 um Gegenden und Nachrichten erweitert. |

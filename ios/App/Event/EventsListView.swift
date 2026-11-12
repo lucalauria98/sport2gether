@@ -1,64 +1,39 @@
 import SwiftUI
 
-/// Tab "Termine": die naechsten oeffentlichen Termine oder die eigenen.
-struct EventsListView: View {
+/// Tab "Meine Termine": wo man dabei ist, wartet oder was man angelegt hat.
+struct MyEventsView: View {
     @Environment(Session.self) private var session
-    @State private var scope = EventsScope.upcoming
-    @State private var upcoming = EventsListModel(scope: .upcoming)
     @State private var mine = EventsListModel(scope: .mine)
     @State private var showLogin = false
 
     var body: some View {
         NavigationStack {
             Group {
-                switch scope {
-                case .upcoming:
-                    EventsList(model: upcoming, empty: {
+                if session.isSignedIn {
+                    EventsList(model: mine, empty: {
                         ContentUnavailableView(
-                            "Noch keine Termine",
-                            systemImage: "calendar.badge.plus",
-                            description: Text("Sobald jemand einen Termin anlegt, steht er hier. Oder leg selbst einen an: Tab „Neu“.")
+                            "Noch nichts geplant",
+                            systemImage: "figure.run",
+                            description: Text("Sag bei einem Termin zu oder leg selbst einen an. Dann steht er hier.")
                         )
                     })
-                case .mine:
-                    if session.isSignedIn {
-                        EventsList(model: mine, empty: {
-                            ContentUnavailableView(
-                                "Noch nichts geplant",
-                                systemImage: "figure.run",
-                                description: Text("Sag bei einem Termin zu oder leg selbst einen an. Dann steht er hier.")
-                            )
-                        })
-                    } else {
-                        ContentUnavailableView {
-                            Label("Deine Termine", systemImage: "person.crop.circle.badge.checkmark")
-                        } description: {
-                            Text("Melde dich an, dann siehst du hier, wo du dabei bist und was du angelegt hast.")
-                        } actions: {
-                            Button("Anmelden") { showLogin = true }
-                                .buttonStyle(.borderedProminent)
-                        }
+                } else {
+                    ContentUnavailableView {
+                        Label("Deine Termine", systemImage: "person.crop.circle.badge.checkmark")
+                    } description: {
+                        Text("Melde dich an, dann siehst du hier, wo du dabei bist und was du angelegt hast.")
+                    } actions: {
+                        Button("Anmelden") { showLogin = true }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("mine.signIn")
                     }
                 }
             }
-            .navigationTitle("Termine")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("Anzeige", selection: $scope) {
-                        ForEach(EventsScope.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 240)
-                    .accessibilityIdentifier("events.scope")
-                }
-            }
+            .navigationTitle("Meine Termine")
             .appDestinations()
         }
         .task(id: session.changes) {
-            if !session.isSignedIn { mine.reset() }
-            await upcoming.load()
-            if session.isSignedIn { await mine.load() }
+            if session.isSignedIn { await mine.load() } else { mine.reset() }
         }
         .loginSheet(isPresented: $showLogin, reason: "Melde dich an, um deine Termine zu sehen.")
     }
@@ -93,7 +68,8 @@ private struct EventsList<Empty: View>: View {
     }
 }
 
-private struct EventListRow: View {
+/// Zeile in Terminlisten: Uhrzeit, Titel, Ort, Entfernung, Zusagen, Marken.
+struct EventListRow: View {
     let event: EventListItem
 
     var body: some View {
@@ -112,6 +88,10 @@ private struct EventListRow: View {
                 HStack(spacing: 6) {
                     Text(Participation.text(going: event.going, max: event.maxParticipants))
                         .font(.footnote).foregroundStyle(.secondary)
+                    if let distance = event.distanceM {
+                        Text("· \(Distance.text(meters: distance))")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     ForEach(EventBadge.badges(for: event), id: \.self) { $0.view }
                 }
             }
@@ -157,5 +137,15 @@ enum EventBadge: Hashable {
             .padding(.vertical, 2)
             .foregroundStyle(color)
             .background(color.opacity(0.15), in: Capsule())
+    }
+}
+
+/// "800 m", "2,4 km", "12 km"
+enum Distance {
+    static func text(meters: Int) -> String {
+        if meters < 1000 { return "\(max(100, (meters / 100) * 100)) m" }
+        let km = Double(meters) / 1000
+        if km < 10 { return "\(km.formatted(.number.precision(.fractionLength(1)))) km" }
+        return "\(Int(km.rounded())) km"
     }
 }

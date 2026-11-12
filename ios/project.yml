@@ -56,6 +56,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: In der Entwicklung spricht die App mit dem Server auf deinem Mac.
+        # Nur einmal beim Festlegen einer Gegend, gerundet gespeichert (L4)
+        NSLocationWhenInUseUsageDescription: Damit wir dir Termine in deiner Nähe zeigen. Der Ort wird nur einmal bestimmt und auf etwa einen Kilometer gerundet.
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"

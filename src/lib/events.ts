@@ -107,6 +107,27 @@ export async function upcomingEvents(limit = 25): Promise<EventWithPlace[]> {
 }
 
 /**
+ * Kommende oeffentliche Termine in einem Rechteck, fuer "In deiner Naehe".
+ * Die genaue Pruefung auf den Umkreis macht areas.ts.
+ */
+export async function upcomingInBBox(
+  south: number,
+  north: number,
+  west: number,
+  east: number,
+  limit = 500,
+): Promise<EventWithPlace[]> {
+  return query<EventWithPlace>(
+    `${WITH_PLACE} where e.visibility = 'public' and e.status = 'active'
+       and p.hidden_at is null
+       and e.starts_at > now() - interval '3 hours'
+       and p.lat between $1 and $2 and p.lon between $3 and $4
+     order by e.starts_at limit $5`,
+    [south, north, west, east, limit],
+  )
+}
+
+/**
  * Zeitlich ueberschneidende Events am selben Ort.
  *
  * Grundlage der Konfliktanzeige aus KONZEPT.md E14. Es wird nichts gesperrt,

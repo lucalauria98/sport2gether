@@ -1,0 +1,141 @@
+import CoreLocation
+import Foundation
+
+/// Ein gefundener Ort fuer eine Gegend, schon gerundet.
+struct FoundPlace: Equatable, Sendable {
+    let name: String
+    let lat: Double
+    let lon: Double
+}
+
+enum PlaceFinderError: LocalizedError {
+    case unknownPostalCode
+    case locationDenied
+    case locationUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .unknownPostalCode:
+            "Diese Postleitzahl haben wir nicht gefunden."
+        case .locationDenied:
+            "Die App darf deinen Standort nicht verwenden. Gib stattdessen deine Postleitzahl ein oder erlaube es in den Einstellungen."
+        case .locationUnavailable:
+            "Dein Standort ließ sich gerade nicht bestimmen. Gib stattdessen deine Postleitzahl ein."
+        }
+    }
+}
+
+/// Sucht einen Ort per Postleitzahl oder einmalig ueber den Standort.
+protocol PlaceFinder: Sendable {
+    func postalCode(_ code: String) async throws -> FoundPlace
+    func currentLocation() async throws -> FoundPlace
+}
+
+/// Ueber Apples Dienste auf dem Geraet. Nichts davon geht an unseren Server,
+/// gespeichert wird nur der gerundete Punkt der Gegend (L4).
+struct DevicePlaceFinder: PlaceFinder {
+    func postalCode(_ code: String) async throws -> FoundPlace {
+        let trimmed = code.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count == 5, trimmed.allSatisfy(\.isNumber) else {
+            throw PlaceFinderError.unknownPostalCode
+        }
+        let marks = try? await CLGeocoder().geocodeAddressString("\(trimmed), Deutschland")
+        guard let mark = marks?.first(where: { $0.postalCode == trimmed }) ?? marks?.first,
+              let location = mark.location
+        else { throw PlaceFinderError.unknownPostalCode }
+        return FoundPlace(
+            name: Self.name(of: mark) ?? trimmed,
+            lat: Area.round(location.coordinate.latitude),
+            lon: Area.round(location.coordinate.longitude)
+        )
+    }
+
+    func currentLocation() async throws -> FoundPlace {
+        let coordinate = try await OneTimeLocation().request()
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first
+        return FoundPlace(
+            name: mark.flatMap(Self.name) ?? "Mein Ort",
+            lat: Area.round(coordinate.latitude),
+            lon: Area.round(coordinate.longitude)
+        )
+    }
+
+    /// "Solingen-Ohligs" oder "Solingen"
+    static func name(of mark: CLPlacemark) -> String? {
+        if let city = mark.locality, let part = mark.subLocality, part != city {
+            return "\(city)-\(part)"
+        }
+        return mark.locality ?? mark.subLocality
+    }
+}
+
+/// Fragt einmal nach dem Standort, grob auf einen Kilometer genau.
+@MainActor
+final class OneTimeLocation: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var continuation: CheckedContinuation<CLLocationCoordinate2D, Error>?
+
+    func request() async throws -> CLLocationCoordinate2D {
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            handle(manager.authorizationStatus)
+        }
+    }
+
+    private func handle(_ status: CLAuthorizationStatus) {
+        switch status {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .denied, .restricted: finish(.failure(PlaceFinderError.locationDenied))
+        default: manager.requestLocation()
+        }
+    }
+
+    private func finish(_ result: Result<CLLocationCoordinate2D, Error>) {
+        continuation?.resume(with: result)
+        continuation = nil
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        Task { @MainActor in
+            if status != .notDetermined, self.continuation != nil { self.handle(status) }
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let coordinate = locations.last?.coordinate else { return }
+        Task { @MainActor in self.finish(.success(coordinate)) }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in self.finish(.failure(PlaceFinderError.locationUnavailable)) }
+    }
+}
+
+/// Fuer UI-Tests: Solingen-Ohligs ohne Netz und ohne Rueckfrage.
+struct FakePlaceFinder: PlaceFinder {
+    func postalCode(_ code: String) async throws -> FoundPlace {
+        switch code {
+        case "42697": FoundPlace(name: "Solingen-Ohligs", lat: 51.17, lon: 7.01)
+        case "42651": FoundPlace(name: "Solingen-Mitte", lat: 51.17, lon: 7.08)
+        default: throw PlaceFinderError.unknownPostalCode
+        }
+    }
+
+    func currentLocation() async throws -> FoundPlace {
+        FoundPlace(name: "Solingen-Ohligs", lat: 51.17, lon: 7.01)
+    }
+}
+
+enum PlaceFinders {
+    /// In UI-Tests der Ersatz, sonst Apples Dienste.
+    static let current: any PlaceFinder = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["UITEST_FAKE_PLACES"] == "1" { return FakePlaceFinder() }
+        #endif
+        return DevicePlaceFinder()
+    }()
+}
