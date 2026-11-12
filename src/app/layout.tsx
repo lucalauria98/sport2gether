@@ -113,10 +113,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </a>
             , Lizenz ODbL. Ab 16 Jahren.
           </p>
-          <p className="mt-1">
-            Prototyp. Impressum, Nutzungsbedingungen und Datenschutzerklärung fehlen noch und
-            müssen vor einem öffentlichen Start stehen.
-          </p>
+          <nav className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Rechtliches">
+            <Link className="underline" href="/impressum">
+              Impressum
+            </Link>
+            <Link className="underline" href="/datenschutz">
+              Datenschutz
+            </Link>
+            <Link className="underline" href="/nutzungsbedingungen">
+              Nutzungsbedingungen
+            </Link>
+          </nav>
         </footer>
       </body>
     </html>

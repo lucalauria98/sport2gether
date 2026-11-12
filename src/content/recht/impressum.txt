@@ -1,0 +1,12 @@
+PLATZHALTER
+# Impressum
+Dies ist ein Platzhalter und kein gültiger Rechtstext. Der echte Text muss vor einem öffentlichen Start von einem Menschen eingesetzt werden.
+
+# Angaben nach § 5 DDG
+[Name und Anschrift des Anbieters hier einsetzen]
+
+# Kontakt
+[E-Mail-Adresse und weitere Kontaktmöglichkeit hier einsetzen]
+
+# Verantwortlich für den Inhalt
+[Name und Anschrift hier einsetzen]
