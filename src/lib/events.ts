@@ -94,6 +94,7 @@ export async function pastAtPlace(placeId: string, limit = 10): Promise<EventWit
 export async function upcomingEvents(limit = 25): Promise<EventWithPlace[]> {
   return query<EventWithPlace>(
     `${WITH_PLACE} where e.visibility = 'public' and e.status = 'active'
+       and p.hidden_at is null
        and e.starts_at > now() - interval '3 hours'
      order by e.starts_at limit $1`,
     [limit],

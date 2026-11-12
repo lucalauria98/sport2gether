@@ -74,6 +74,30 @@ ausgeblendeter Ort: 404.
 `street`, `description` und `max_participants` können `null` sein. `status` ist
 `active` oder `cancelled`.
 
+## `GET /api/v1/events`
+
+Die nächsten 50 öffentlichen Termine, aufsteigend nach Beginn. Termine „nur mit
+Link“, abgesagte Termine und Termine an ausgeblendeten Orten stehen nicht drin.
+Laufende Termine bleiben bis drei Stunden nach Beginn in der Liste.
+
+```json
+{
+  "events": [
+    {
+      "id": "7d2f6c3a-1c1e-4a7e-8d0b-3a6f6f0c2b44",
+      "title": "Fußball",
+      "activity": "Fußball",
+      "activity_label": "Fußball",
+      "starts_at": "2026-09-12T16:30:00Z",
+      "going": 3,
+      "max_participants": 10,
+      "status": "active",
+      "place": { "id": "1b0c…", "name": "Bolzplatz Ohligs" }
+    }
+  ]
+}
+```
+
 ## `GET /api/v1/events/:id`
 
 Ein Termin. Auch Termine mit Sichtbarkeit „nur mit Link“ sind über ihre Id
