@@ -12,9 +12,28 @@ struct Person: Decodable, Equatable, Sendable {
     let followers: Int
     let following: Int
     let events: [EventListItem]
+    /// Vertrauen (E22)
+    var trust: Trust? = nil
+
+    struct Trust: Decodable, Equatable, Sendable {
+        let memberSince: Date
+        /// Bestaetigte Treffen
+        let meetings: Int
+        /// Wahrgenommen von bestaetigten Zusagen
+        let attended: Int
+        let confirmed: Int
+        let kudos: [String: Int]
+
+        func count(_ kind: KudosKind) -> Int { kudos[kind.rawValue] ?? 0 }
+
+        enum CodingKeys: String, CodingKey {
+            case meetings, attended, confirmed, kudos
+            case memberSince = "member_since"
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, friends, followers, following, events
+        case id, name, friends, followers, following, events, trust
         case isMe = "is_me"
         case iFollow = "i_follow"
         case followsMe = "follows_me"
@@ -144,6 +163,9 @@ struct PersonView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                if let trust = person.trust {
+                    TrustSummary(trust: trust)
+                }
                 if !person.isMe {
                     followButton(person)
                 }
@@ -204,6 +226,40 @@ struct PersonView: View {
             .disabled(model.busy)
             .accessibilityIdentifier("person.follow")
         }
+    }
+}
+
+/// Vertrauen auf einen Blick (E22): Mitglied seit, bestaetigte Treffen,
+/// Zuverlaessigkeit, Abzeichen. Keine Sterne, nichts Negatives.
+struct TrustSummary: View {
+    let trust: Person.Trust
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Mitglied seit \(trust.memberSince.formatted(.dateTime.month(.wide).year()))", systemImage: "calendar")
+                .accessibilityIdentifier("person.memberSince")
+            if trust.meetings == 0 {
+                Label("Neu dabei, noch keine bestätigten Treffen", systemImage: "sparkles")
+            } else {
+                Label(trust.meetings == 1 ? "1 bestätigtes Treffen" : "\(trust.meetings) bestätigte Treffen",
+                      systemImage: "person.2.fill")
+            }
+            if trust.confirmed > 0 {
+                Label("Zuverlässig: \(trust.attended) von \(trust.confirmed) wahrgenommen", systemImage: "checkmark.circle")
+            }
+            let kinds = KudosKind.allCases.filter { trust.count($0) > 0 }
+            if !kinds.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(kinds) { kind in
+                        Badge(text: "\(trust.count(kind))× \(kind.label)", color: .orange)
+                    }
+                }
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("person.trust")
     }
 }
 

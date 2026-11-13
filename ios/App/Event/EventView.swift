@@ -92,6 +92,14 @@ struct EventView: View {
                 chatSection(event, chat)
             }
 
+            // Nach dem Termin (E22): wer war da, Daumen hoch
+            if let after = event.after, after.canConfirm {
+                AttendanceSection(event: event, confirmed: after.confirmed, myID: session.me?.id, model: model)
+            }
+            if event.participants.contains(where: { $0.canKudos == true }) {
+                KudosSection(event: event, model: model)
+            }
+
             Section("Teilnehmer") {
                 LabeledContent("Zusagen", value: Participation.text(going: event.going, max: event.maxParticipants))
                     .accessibilityIdentifier("event.going")
@@ -436,3 +444,108 @@ private struct EventInfoSection: View {
         }
     }
 }
+
+/// Nach dem Termin: wer war wirklich da? Nur fuer die Person, die ihn
+/// angelegt hat (E22). Daraus entstehen bestaetigte Treffen im Profil.
+private struct AttendanceSection: View {
+    let event: EventDetail
+    let confirmed: Bool
+    let myID: String?
+    let model: EventModel
+    @Environment(Session.self) private var session
+    @State private var present: Set<String>
+
+    init(event: EventDetail, confirmed: Bool, myID: String?, model: EventModel) {
+        self.event = event
+        self.confirmed = confirmed
+        self.myID = myID
+        self.model = model
+        // Vorgabe: alle, die zugesagt haben, ausser schon als nicht da bestaetigt
+        let others = event.participants.filter { !$0.isWaiting && $0.id != myID }
+        _present = State(initialValue: Set(others.filter { $0.attended != false }.map(\.id)))
+    }
+
+    private var others: [Participant] {
+        event.participants.filter { !$0.isWaiting && $0.id != myID }
+    }
+
+    var body: some View {
+        if !others.isEmpty {
+            Section {
+                ForEach(others) { person in
+                    Toggle(person.name, isOn: Binding(
+                        get: { present.contains(person.id) },
+                        set: { on in if on { present.insert(person.id) } else { present.remove(person.id) } }
+                    ))
+                    .accessibilityIdentifier("attendance.\(person.name)")
+                }
+                Button(confirmed ? "Änderung speichern" : "Bestätigen") {
+                    Task { if await model.confirmAttendance(present: Array(present)) { session.didChange() } }
+                }
+                .disabled(model.busy)
+                .accessibilityIdentifier("attendance.save")
+            } header: {
+                Text("Wer war da?")
+            } footer: {
+                Text(confirmed
+                     ? "Bestätigt. Du kannst es bis 30 Tage nach dem Termin noch ändern."
+                     : "Bestätige, wer gekommen ist. Daraus entstehen bestätigte Treffen und die Zuverlässigkeit im Profil.")
+                    .accessibilityIdentifier(confirmed ? "attendance.confirmed" : "attendance.hint")
+            }
+        }
+    }
+}
+
+/// Nach dem Termin: Abzeichen fuer die anderen, nur positiv (E22).
+private struct KudosSection: View {
+    let event: EventDetail
+    let model: EventModel
+
+    var body: some View {
+        Section {
+            ForEach(event.participants.filter { $0.canKudos == true }) { person in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(person.name)
+                    HStack(spacing: 6) {
+                        ForEach(KudosKind.allCases) { kind in
+                            chip(kind, for: person)
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        } header: {
+            Text("Daumen hoch")
+        } footer: {
+            Text("Nur positiv. Im Profil der Person steht es als Zahl, nicht von wem. War etwas nicht in Ordnung, lange auf den Namen drücken und melden.")
+        }
+    }
+
+    private func chip(_ kind: KudosKind, for person: Participant) -> some View {
+        let given = Set(person.myKudos ?? [])
+        let on = given.contains(kind.rawValue)
+        return Button {
+            var kinds = given
+            if on { kinds.remove(kind.rawValue) } else { kinds.insert(kind.rawValue) }
+            let chosen = KudosKind.allCases.filter { kinds.contains($0.rawValue) }
+            Task { await model.setKudos(for: person.id, kinds: chosen) }
+        } label: {
+            HStack(spacing: 3) {
+                if on { Image(systemName: "checkmark") }
+                Text(kind.label)
+            }
+            .font(.caption.bold())
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+                .foregroundStyle(on ? Color.white : Color.primary)
+                .background(on ? Color.orange : Color(.secondarySystemBackground), in: Capsule())
+        }
+        .buttonStyle(.borderless)
+        .disabled(model.busy)
+        .accessibilityValue(on ? "vergeben" : "")
+        .accessibilityIdentifier("kudos.\(person.name).\(kind.rawValue)")
+    }
+}
+

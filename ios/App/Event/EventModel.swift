@@ -14,8 +14,35 @@ struct Participant: Decodable, Equatable, Identifiable, Sendable {
     let name: String
     let status: String
     let message: String?
+    /// Nach dem Termin (E22): da gewesen? Nur fuer die Person, die angelegt hat.
+    var attended: Bool? = nil
+    /// Darf ich dieser Person ein Abzeichen geben?
+    var canKudos: Bool? = nil
+    /// Abzeichen, die ich ihr bei diesem Termin gegeben habe
+    var myKudos: [String]? = nil
 
     var isWaiting: Bool { status == "waiting" }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, status, message, attended
+        case canKudos = "can_kudos"
+        case myKudos = "my_kudos"
+    }
+}
+
+/// Abzeichen nach einem gemeinsamen Termin, nur positiv (E22)
+enum KudosKind: String, CaseIterable, Identifiable, Sendable {
+    case zuverlaessig, freundlich, puenktlich
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .zuverlaessig: "Zuverlässig"
+        case .freundlich: "Freundlich"
+        case .puenktlich: "Pünktlich"
+        }
+    }
 }
 
 /// GET /api/v1/events/:id, auch die Antwort auf Zusagen, Absagen, Aendern.
@@ -24,6 +51,17 @@ struct EventDetail: Decodable, Equatable, Sendable {
         /// Leer, wenn das Konto geloescht wurde
         var id: String? = nil
         let name: String
+    }
+
+    /// Nach dem Termin (E22): darf ich bestaetigen, wer da war, und ist es schon passiert?
+    struct After: Decodable, Equatable, Sendable {
+        let canConfirm: Bool
+        let confirmed: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case canConfirm = "can_confirm"
+            case confirmed
+        }
     }
 
     /// Gruppenchat auf einen Blick (E21)
@@ -78,6 +116,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let ended: Bool
     var series: Series? = nil
     var chat: Chat? = nil
+    var after: After? = nil
     var visibility: String?
     /// Pfad auf der Webseite zum Teilen, bei "nur mit Link" geheim
     var sharePath: String? = nil
@@ -103,7 +142,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, activity, description, place, creator, going, waiting, status, ended, participants, series, chat
+        case id, title, activity, description, place, creator, going, waiting, status, ended, participants, series, chat, after
         case customTitle = "custom_title"
         case activityLabel = "activity_label"
         case startsAt = "starts_at"
@@ -187,6 +226,30 @@ final class EventModel {
         }
     }
 
+    /// Nach dem Termin bestaetigen, wer da war (E22). present: Ids derer, die da waren.
+    func confirmAttendance(present: [String]) async -> Bool {
+        await send("attendance", body: AttendanceBody(present: present))
+    }
+
+    /// Abzeichen fuer eine Person setzen, genau diese Arten (E22).
+    func setKudos(for personID: String, kinds: [KudosKind]) async -> Bool {
+        await send("kudos", body: KudosBody(to: personID, kinds: kinds.map(\.rawValue)))
+    }
+
+    private func send(_ action: String, body: some Encodable & Sendable) async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            state = .loaded(try await client.post("/api/v1/events/\(id)/\(action)", body: body))
+            actionError = nil
+            return true
+        } catch {
+            actionError = error.localizedDescription
+            return false
+        }
+    }
+
     /// Nach dem Bearbeiten kommt der Termin schon vom Formular.
     func replace(with event: EventDetail) {
         state = .loaded(event)
@@ -211,6 +274,15 @@ final class EventModel {
         if case APIError.server(404, _, _) = error { return true }
         return false
     }
+}
+
+private struct AttendanceBody: Encodable, Sendable {
+    let present: [String]
+}
+
+private struct KudosBody: Encodable, Sendable {
+    let to: String
+    let kinds: [String]
 }
 
 extension EventDetail {

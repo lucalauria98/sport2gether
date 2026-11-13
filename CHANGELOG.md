@@ -7,6 +7,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Vertrauen nach dem Prinzip Kleinanzeigen (E22)**: Bei jeder Person steht
+  „Mitglied seit“. Nach einem Termin hakt die Person, die ihn angelegt hat,
+  unter „Wer war da?“ ab, wer gekommen ist. Daraus entstehen im Profil
+  „8 bestätigte Treffen“ und „Zuverlässig: 8 von 9 wahrgenommen“. Unter
+  „Daumen hoch“ können sich alle, die zusammen da waren, Abzeichen geben:
+  zuverlässig, freundlich, pünktlich. Im Profil steht nur die Zahl, nicht von
+  wem. Nichts Negatives, schlechte Erfahrungen gehen über Melden. Beides geht
+  bis 30 Tage nach dem Termin.
 - **Wiederholen wie im Apple-Kalender (E13)**: Unter „Wiederholen“ stehen Nie,
   Täglich, Wöchentlich, Alle 2 Wochen, Monatlich, Jährlich und Eigene. Unter
   „Eigene“ wählt man die Häufigkeit und „Alle 3 Wochen“ oder „Alle 2 Monate“,

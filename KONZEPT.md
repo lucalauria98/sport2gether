@@ -44,7 +44,7 @@ Aktivitäten mit Vorschlag für fehlende, Aushang mit QR-Code für Termin und Or
 
 **Drin seit dem 2026-11-13 (E21):** Gruppenchat an jedem Termin und jeder
 Serie, Folgen von Personen mit „Freunde“ bei Gegenseitigkeit. Wiederholen
-wie im Kalender (E13).
+wie im Kalender (E13). Vertrauen mit bestätigten Treffen und Abzeichen (E22).
 
 **Nicht drin, auch wenn der Server es kann:** Orten folgen,
 Posteingang in der App, Push, Ort eintragen, Ausstattung korrigieren, Profil mit
@@ -350,6 +350,8 @@ Der Hinweistext zielt aufs Teilen, nicht aufs Ausweichen. Siehe L1 und L2.
 Version 1: Anzeigename, Sportarten, optional ein Bild und ein kurzer Text.
 
 **Ausdrücklich nicht:** Spielstärke, Bewertungen durch andere Nutzer.
+**Geändert am 2026-11-13 durch E22:** positive Abzeichen nach einem
+gemeinsamen Termin und bestätigte Treffen, keine negativen Bewertungen.
 
 **Begründung:** Das Profil hat eine Aufgabe, nämlich die Entscheidung zu
 ermöglichen, ob man mit dieser Person zwei Stunden auf einem Platz verbringen
@@ -517,6 +519,36 @@ Schutz aus E11 und Abschnitt 10.
 dass man andere Nutzer blockieren kann (steht in der Roadmap unter 1.0). Die
 Datenschutzerklärung muss die Chat-Nachrichten nennen.
 
+
+### E22 — Vertrauen nach dem Prinzip Kleinanzeigen, nur positiv
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers. Ändert E15 und die Zeile
+„Bewertungen von Nutzern“ unter den Nicht-Zielen.
+
+- **Mitglied seit** steht bei jeder Person.
+- **Wer war da?** Nach dem Termin hakt die Person, die ihn angelegt hat, ab,
+  wer gekommen ist. Daraus entstehen im Profil „8 bestätigte Treffen“ und
+  „Zuverlässig: 8 von 9 wahrgenommen“. Wer allein da war, hat kein Treffen.
+  Ob jemand da war, sieht beim Termin nur die Person, die ihn angelegt hat.
+- **Daumen hoch:** Wer zusammen da war, kann sich Abzeichen geben:
+  zuverlässig, freundlich, pünktlich. Im Profil steht nur die Zahl, nicht von
+  wem. Kein Freitext, keine Sterne, nichts Negatives.
+- **Schlechte Erfahrungen** gehen über Melden an den Betreiber, nicht
+  öffentlich.
+- Bestätigen und Abzeichen gehen nur nach dem Termin, bis 30 Tage danach,
+  nicht bei abgesagten Terminen.
+
+**Begründung:** Wer einen Termin anlegt, will wissen, wer da kommt. Das
+Prinzip von Kleinanzeigen (Mitglied seit, Zufriedenheit nach einem echten
+Geschäft) überträgt sich: bewertet wird nur nach einem echten Treffen. Negative
+öffentliche Bewertungen von Privatpersonen bleiben weg, weil sie rechtlich
+heikel sind (Persönlichkeitsrecht), Racheaktionen anziehen und jemanden
+bräuchten, der Streitfälle prüft. Ein neues Konto zur Umgehung bringt nichts,
+denn es fängt bei null an und steht als „Neu dabei“ da.
+
+**Noch offen:** Teilnehmer aus dem eigenen Termin entfernen und Nutzer
+blockieren (Apple verlangt Blockieren bei Inhalten von Nutzern), später die
+freiwillige Prüfung mit Ausweis aus Abschnitt 10.
 ---
 
 ## 4. Technischer Stack
@@ -773,7 +805,7 @@ Jeder Punkt mit dem Grund, damit die Diskussion nicht von vorn beginnt.
 | Zeitfenstersperre auf freien Plätzen | Nicht durchsetzbar, siehe L1 und E14 |
 | Freundes-System | Totes Gewicht ohne Nutzerdichte, siehe E6 |
 | Echtzeit-Chat und Direktnachrichten | Belästigungsfälle ohne Gegenwert, siehe E11 |
-| Bewertungen von Nutzern | Moderationslawine, umgehbar durch neuen Account |
+| Negative Bewertungen von Nutzern | Moderationslawine, umgehbar durch neuen Account. Seit E22 gibt es nur positive Abzeichen nach einem gemeinsamen Termin |
 | Spielstärke im Profil | Schreckt die Zielgruppe ab, siehe E15 |
 | Rollen im Event, etwa Torwart gesucht | Nur bei wenigen Sportarten sinnvoll |
 | Verifizierungs-Zustände für Orte | Siehe E3 |
@@ -907,4 +939,5 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-11-13 | E17 ergänzt: Aushang mit QR-Code auch für Termine, Serien mit fester Adresse. |
 | 2026-11-13 | E13 ergänzt: Wiederholen wie im Kalender, auch an mehreren Wochentagen, monatlich, mit Ende. |
 | 2026-11-13 | E19 geändert: je Gegend alle oder nur bestimmte Sportarten, keine Lieblingssportarten mit größerem Umkreis mehr. |
+| 2026-11-13 | E22: Vertrauen nach dem Prinzip Kleinanzeigen: Mitglied seit, bestätigte Treffen, positive Abzeichen. Ändert E15. |
 | 2026-11-13 | E21: Der Termin ist die Gruppe. Gruppenchat für die Gruppe, bei Serien über alle Wochen. Folgen in der App, gegenseitig heißt Freunde. Weiter keine Direktnachrichten. |

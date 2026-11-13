@@ -41,6 +41,8 @@ export type Participant = {
   status: 'in' | 'waiting' | 'out'
   message: string | null
   queued_at: Date
+  /** Nach dem Termin bestaetigt (E22): da, nicht da, oder noch offen */
+  attended?: boolean | null
 }
 
 export type CommentRow = {
@@ -161,7 +163,7 @@ export async function overlapping(
 
 export async function participants(eventId: string): Promise<Participant[]> {
   return query<Participant>(
-    `select r.user_id, u.display_name, u.photo_url, r.status, r.message, r.queued_at
+    `select r.user_id, u.display_name, u.photo_url, r.status, r.message, r.queued_at, r.attended
        from rsvp r join app_user u on u.id = r.user_id
       where r.event_id = $1 and r.status <> 'out'
       order by case r.status when 'in' then 0 else 1 end, r.queued_at`,

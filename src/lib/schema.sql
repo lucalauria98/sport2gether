@@ -348,6 +348,23 @@ create table if not exists rsvp (
 );
 create index if not exists rsvp_event_idx on rsvp(event_id, status, queued_at);
 
+-- Vertrauen (KONZEPT.md E22): War die Person wirklich da? Bestaetigt nach
+-- dem Termin von der Person, die ihn angelegt hat. Leer: noch offen.
+alter table rsvp add column if not exists attended boolean;
+
+-- Abzeichen nach einem gemeinsamen Termin, nur positiv (E22). Je Termin,
+-- Person und Art hoechstens eins.
+create table if not exists kudos (
+  event_id    uuid not null references event(id) on delete cascade,
+  from_user   uuid not null references app_user(id) on delete cascade,
+  to_user     uuid not null references app_user(id) on delete cascade,
+  kind        text not null check (kind in ('zuverlaessig', 'freundlich', 'puenktlich')),
+  created_at  timestamptz not null default now(),
+  primary key (event_id, from_user, to_user, kind),
+  check (from_user <> to_user)
+);
+create index if not exists kudos_to_idx on kudos(to_user);
+
 -- ---------------------------------------------------------------------------
 -- Kommentarstrang pro Event (KONZEPT.md E11)
 -- ---------------------------------------------------------------------------

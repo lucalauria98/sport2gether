@@ -220,6 +220,12 @@ der eigene Stand und die Teilnehmenden dazu.
   `{ "member": true, "series": false, "count": 4, "unread": 1 }`. `member` sagt,
   ob man zur Gruppe gehört (zugesagt, Warteliste oder angelegt), `unread` zählt
   neue Nachrichten anderer seit dem letzten Lesen.
+- `after` (angemeldet, E22): `{ "can_confirm": true, "confirmed": false }`.
+  `can_confirm` ist wahr für die Person, die den Termin angelegt hat, nach dem
+  Ende, bis 30 Tage danach, nicht bei abgesagten.
+- Je Eintrag in `participants` (angemeldet, E22): `attended` (nur für die
+  Person mit `can_confirm`, sonst `null`), `can_kudos` (darf ich dieser Person
+  ein Abzeichen geben) und `my_kudos` (welche ich ihr gegeben habe).
 
 ## `GET /api/v1/activities?place_id=…`
 
@@ -461,6 +467,23 @@ benachrichtigt. Antwort `{ "ok": true }`. Einen einzelnen Termin sagt
 Angemeldet, nur wer die Serie angelegt hat. Startet eine pausierte Serie
 wieder, die nächsten zwei Termine entstehen sofort. Nicht pausiert: 400.
 
+## Nach dem Termin (E22)
+
+### `POST /api/v1/events/:id/attendance`
+
+Angemeldet, nur wer den Termin angelegt hat, nach dem Ende bis 30 Tage danach.
+Eingabe `{ "present": ["<user-id>", …] }`: wer da war. Alle anderen Zusagen
+gelten als nicht da. Wer angelegt hat, zählt als da, wenn noch jemand da war.
+Wiederholbar. Antwort: der Termin.
+
+### `POST /api/v1/events/:id/kudos`
+
+Angemeldet. Abzeichen für jemanden, mit dem man bei diesem Termin war, nur
+positiv: `{ "to": "<user-id>", "kinds": ["zuverlaessig", "freundlich"] }`. Arten:
+`zuverlaessig`, `freundlich`, `puenktlich`. Setzt genau diese, leer nimmt alle
+zurück. Beide müssen zugesagt haben und dürfen nicht als „nicht da“ bestätigt
+sein, bis 30 Tage nach dem Ende (sonst 403). Antwort: der Termin.
+
 ## Gruppenchat (E21)
 
 Die Gruppe ist der Termin: wer zugesagt hat oder wartet, und wer ihn angelegt
@@ -524,6 +547,11 @@ Eine Person, auch ohne Anmeldung. Unbekannt oder gesperrt: 404.
 
 `events` sind öffentliche Termine, die die Person angelegt oder zugesagt hat
 und die nicht vorbei sind, höchstens 12.
+
+`trust` (E22): `{ "member_since": "2026-10-02T08:00:00Z", "meetings": 8,
+"attended": 8, "confirmed": 9, "kudos": { "zuverlaessig": 12, "freundlich": 5,
+"puenktlich": 0 } }`. `meetings` sind bestätigte Treffen, `attended` von
+`confirmed` die Zuverlässigkeit bei fremden Terminen.
 
 ### `POST /api/v1/users/:id/follow` und `DELETE /api/v1/users/:id/follow`
 

@@ -31,7 +31,7 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
       ),
       query(
         `select r.event_id, e.title, e.activity, e.starts_at, r.status, r.message,
-                r.created_at, r.updated_at
+                r.attended, r.created_at, r.updated_at
            from rsvp r join event e on e.id = r.event_id
           where r.user_id = $1 order by e.starts_at`,
         [userId],
@@ -83,6 +83,15 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     'select text, created_at from feedback where user_id = $1 order by created_at',
     [userId],
   )
+  // Vertrauen (E22): eigene Abzeichen nur als Zahl, wer sie gab, bleibt bei den anderen
+  const kudosGivenRows = await query(
+    'select event_id, to_user, kind, created_at from kudos where from_user = $1 order by created_at',
+    [userId],
+  )
+  const kudosReceived = await query(
+    'select kind, count(*)::int as anzahl from kudos where to_user = $1 group by kind order by kind',
+    [userId],
+  )
 
   return {
     exportiert_am: new Date().toISOString(),
@@ -99,6 +108,8 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     meldungen: reports,
     vorschlaege: suggestions,
     ideen_und_feedback: feedback,
+    abzeichen_vergeben: kudosGivenRows,
+    abzeichen_erhalten: kudosReceived,
   }
 }
 

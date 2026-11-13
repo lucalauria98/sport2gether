@@ -55,6 +55,8 @@ final class AblaufTests: XCTestCase {
         creator.tap()
         let follow = app.buttons["person.follow"]
         XCTAssertTrue(follow.waitForExistence(timeout: 10), "Personenseite kam nicht")
+        // Vertrauen (E22): Mitglied seit steht bei jeder Person
+        XCTAssertTrue(element("person.trust").label.contains("Mitglied seit"), "Kein Mitglied seit")
         follow.tap()
         XCTAssertTrue(app.buttons["person.unfollow"].waitForExistence(timeout: 10), "Folgen hat nicht geklappt")
         snapshot("2b-person")

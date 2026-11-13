@@ -1,8 +1,9 @@
-import { eventSummary } from './api-v1'
+import { eventSummary, isoDate } from './api-v1'
 import type { User } from './auth'
 import { query, queryOne } from './db'
 import type { EventWithPlace } from './events'
 import { followCounts, isFollowing } from './follows'
+import { trustOf } from './trust'
 
 /**
  * Personen in der App (KONZEPT.md E6, E15): Name, was sie demnaechst
@@ -80,10 +81,11 @@ export const PERSON_GONE = 'Diese Person gibt es nicht mehr.'
 export async function personJson(id: string, viewer: User | null) {
   const person = await findPerson(id)
   if (!person) return null
-  const [rel, counts, upcoming] = await Promise.all([
+  const [rel, counts, upcoming, trust] = await Promise.all([
     relation(viewer?.id ?? null, person.id),
     followCounts(person.id),
     personUpcoming(person.id),
+    trustOf(person.id),
   ])
   return {
     id: person.id,
@@ -92,6 +94,14 @@ export async function personJson(id: string, viewer: User | null) {
     ...rel,
     followers: counts.followers,
     following: counts.following,
+    // Vertrauen (E22): Mitglied seit, bestaetigte Treffen, Abzeichen
+    trust: trust && {
+      member_since: isoDate(trust.member_since),
+      meetings: trust.meetings,
+      attended: trust.attended,
+      confirmed: trust.confirmed,
+      kudos: trust.kudos,
+    },
     events: await Promise.all(
       upcoming.map(async (e) => ({ ...(await eventSummary(e)), place: { id: e.place_id, name: e.place_name } })),
     ),

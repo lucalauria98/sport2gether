@@ -1041,6 +1041,62 @@ check('Unbekannte Person', await pe.personJson('00000000-0000-4000-8000-00000000
 await follows.unfollowUser(ben, mia)
 check('Entfolgen', (await pe.relation(ben, mia)).i_follow, false)
 
+// --- Vertrauen (KONZEPT.md E22) ---------------------------------------------
+
+console.log('\nVertrauen')
+const tr = await import('../src/lib/trust.ts')
+const [timo, ute, vic, wen] = await Promise.all([makeUser('Timo'), makeUser('Ute'), makeUser('Vic'), makeUser('Wen')])
+const pastEvent = async (creator: string, hoursAgo: number, status = 'active') =>
+  (await queryOne<{ id: string }>(
+    `insert into event (place_id, creator_id, activity, starts_at, duration_min, share_slug, status)
+     values ($1, $2, 'Fußball', now() - make_interval(hours => $3), 60, $4, $5) returning id`,
+    [place!.id, creator, hoursAgo, ev.newSlug(), status],
+  ))!.id
+const metId = await pastEvent(timo, 3)
+for (const [u, st] of [[timo, 'in'], [ute, 'in'], [vic, 'in'], [wen, 'waiting']] as const) {
+  await exec('insert into rsvp (event_id, user_id, status) values ($1, $2, $3)', [metId, u, st])
+}
+const met = (await ev.getEvent(metId))!
+check('Bestaetigen darf nur, wer angelegt hat', [tr.canConfirmAttendance(met, timo), tr.canConfirmAttendance(met, ute)], [true, false])
+check('Ute darf nicht bestaetigen', (await tr.confirmAttendance(met, ute, [ute])).ok, false)
+check('Tim bestaetigt: Ute war da, Vic nicht', (await tr.confirmAttendance(met, timo, [ute])).ok, true)
+check('Wer war da', (await query<{ user_id: string; attended: boolean | null }>('select user_id, attended from rsvp where event_id = $1', [metId]))
+  .map((r) => [r.user_id === timo ? 'Tim' : r.user_id === ute ? 'Ute' : r.user_id === vic ? 'Vic' : 'Wen', r.attended]).sort(),
+  [['Tim', true], ['Ute', true], ['Vic', false], ['Wen', null]])
+check('Ute: ein Treffen, 1 von 1', await tr.trustOf(ute).then((t) => [t?.meetings, t?.attended, t?.confirmed]), [1, 1, 1])
+check('Vic: kein Treffen, 0 von 1', await tr.trustOf(vic).then((t) => [t?.meetings, t?.attended, t?.confirmed]), [0, 0, 1])
+check('Tim: eigenes Treffen zaehlt, aber nicht als Zuverlaessigkeit', await tr.trustOf(timo).then((t) => [t?.meetings, t?.confirmed]), [1, 0])
+const aloneId = await pastEvent(timo, 5)
+await exec(`insert into rsvp (event_id, user_id, status) values ($1, $2, 'in')`, [aloneId, timo])
+await tr.confirmAttendance((await ev.getEvent(aloneId))!, timo, [])
+check('Allein ist kein Treffen', (await tr.trustOf(timo))?.meetings, 1)
+
+check('Ute darf Tim loben', await tr.canGiveKudos(met, ute, timo), true)
+check('Niemand lobt, wer nicht da war, oder wer nur wartete', [await tr.canGiveKudos(met, ute, vic), await tr.canGiveKudos(met, vic, ute), await tr.canGiveKudos(met, wen, ute)], [false, false, false])
+check('Sich selbst loben geht nicht', await tr.canGiveKudos(met, ute, ute), false)
+check('Ute gibt Tim zwei Abzeichen', (await tr.giveKudos(met, ute, timo, ['zuverlaessig', 'freundlich'])).ok, true)
+check('Unbekanntes Abzeichen', (await tr.giveKudos(met, ute, timo, ['boese'])).ok, false)
+await tr.giveKudos(met, ute, timo, ['puenktlich'])
+check('Neu setzen ersetzt', (await tr.trustOf(timo))?.kudos, { zuverlaessig: 0, freundlich: 0, puenktlich: 1 })
+check('Was Ute gegeben hat', [...(await tr.kudosGiven(metId, ute)).entries()], [[timo, ['puenktlich']]])
+
+const futureMet = (await ev.getEvent(mpEvent.ok ? mpEvent.id : ''))!
+const oldMet = (await ev.getEvent(await pastEvent(timo, 24 * 40)))!
+const cancelledMet = (await ev.getEvent(await pastEvent(timo, 3, 'cancelled')))!
+check('Erst nach dem Termin, hoechstens 30 Tage, nicht abgesagt',
+  [tr.inAfterWindow(futureMet), tr.inAfterWindow(oldMet), tr.inAfterWindow(cancelledMet), tr.inAfterWindow(met)], [false, false, false, true])
+
+const timView = await api.eventDetail(met, { id: timo, is_admin: false } as never) as unknown as {
+  after: { can_confirm: boolean; confirmed: boolean }; participants: { id: string; attended: boolean | null }[] }
+check('API: Tim sieht, wer da war', [timView.after, timView.participants.find((p) => p.id === ute)?.attended], [{ can_confirm: true, confirmed: true }, true])
+const uteView = await api.eventDetail(met, { id: ute, is_admin: false } as never) as unknown as {
+  after: { can_confirm: boolean }; participants: { id: string; attended: boolean | null; can_kudos: boolean; my_kudos: string[] }[] }
+const timForUte = uteView.participants.find((p) => p.id === timo)
+check('API: Ute sieht ihre Abzeichen, aber nicht, wer da war', [uteView.after.can_confirm, timForUte?.can_kudos, timForUte?.my_kudos, timForUte?.attended], [false, true, ['puenktlich'], null])
+const utePerson = await pe.personJson(ute, null)
+check('Person: Mitglied seit und Treffen', [typeof utePerson?.trust?.member_since, utePerson?.trust?.meetings], ['string', 1])
+check('Export: vergebene Abzeichen', ((await acct.exportUserData(ute))?.abzeichen_vergeben as unknown[]).length, 1)
+
 console.log('\nFeedback')
 await exec(`insert into feedback (user_id, text) values ($1, 'Dunkelmodus bitte')`, [mia])
 for (let i = 0; i < 9; i++) await exec(`insert into feedback (user_id, text) values ($1, 'mehr')`, [mia])

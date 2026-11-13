@@ -149,7 +149,7 @@ das, was Nutzer melden.
 
 ### 1.x — Nach der Beta `Ideen`
 
-Fotos von Orten · Verlässlichkeitssignal ohne Wertung · Laufstrecken und MTB-Routen aus OSM-Relationen · Bezahlplätze pflegen (Oberfläche für Betreiber) · Platzzustand melden ("Netz kaputt") · Dunkelmodus · Wetterhinweis am Termin · **Freiwillige Identitätsprüfung** mit "Verifiziert"-Abzeichen über einen EU-Dienstleister, Ersteller können sie für ihren Termin verlangen · ~~**Freunde** als gegenseitiges Folgen~~ ✅ in der App (E21)
+Fotos von Orten · ~~Verlässlichkeitssignal ohne Wertung~~ ✅ (E22) · Laufstrecken und MTB-Routen aus OSM-Relationen · Bezahlplätze pflegen (Oberfläche für Betreiber) · Platzzustand melden ("Netz kaputt") · Dunkelmodus · Wetterhinweis am Termin · **Freiwillige Identitätsprüfung** mit "Verifiziert"-Abzeichen über einen EU-Dienstleister, Ersteller können sie für ihren Termin verlangen · ~~**Freunde** als gegenseitiges Folgen~~ ✅ in der App (E21)
 
 ### 2.0 — Buchungsportal `Vision`
 
@@ -182,7 +182,7 @@ Alles, was noch keiner Version zugeordnet ist. Aufwand grob: **S** Stunden, **M*
 | Ort umbenennen durch Nutzer | Selbst gebaute Namen sind manchmal daneben | S | Idee → 0.4 Soll |
 | Platzzustand melden ("Netz kaputt", "gesperrt") | Verlässlichkeit, war in E3 vertagt | M | Idee → 1.x |
 | Check-in "war da" nach dem Termin | Beleg, dass der Platz existiert und genutzt wird (E3 vertagt) | M | Idee |
-| Verlässlichkeitssignal ohne Wertung (zugesagt vs. kurzfristig abgesagt) | Weniger Leerlauf am Platz, ohne Bewertungslawine | M | Idee → 1.x |
+| Verlässlichkeitssignal ohne Wertung (zugesagt vs. kurzfristig abgesagt) | Weniger Leerlauf am Platz, ohne Bewertungslawine | M | ✅ als „Zuverlässig: 8 von 9 wahrgenommen“ (E22) |
 | Spielstärke durch Mitspieler bewerten | Spiele auf einem Niveau organisieren | L | Idee, **Einwand offen:** neuer Account löscht alles |
 | Fotos von Orten hochladen | Man sieht, was einen erwartet | M | Idee → 1.x, braucht Moderation und Urheberrecht |
 | Wetterhinweis am Termin | "Es regnet, fällt das aus?" beantwortet sich selbst | S | Idee → 1.x |

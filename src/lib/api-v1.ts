@@ -5,6 +5,7 @@ import { canManage } from './event-write'
 import { getPlace } from './places'
 import { seriesInfo } from './series'
 import { chatCount, chatOf, isChatMember, unreadCount } from './chat'
+import { attendanceConfirmed, canConfirmAttendance, inAfterWindow, kudosGiven } from './trust'
 import {
   counts,
   eventTitle,
@@ -128,14 +129,25 @@ export async function chatInfo(ev: EventWithPlace, viewer: User | null) {
  */
 export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
   const c = await counts(ev.id)
-  let mine: { my_status: string | null; can_edit: boolean; participants: unknown[] } = {
+  let mine: {
+    my_status: string | null
+    can_edit: boolean
+    participants: unknown[]
+    after: { can_confirm: boolean; confirmed: boolean }
+  } = {
     my_status: null,
     can_edit: false,
     participants: [],
+    after: { can_confirm: false, confirmed: false },
   }
   if (viewer) {
     const rsvp = await myRsvp(ev.id, viewer.id)
     const people = await participants(ev.id)
+    // Nach dem Termin (E22): wer war da, Abzeichen untereinander
+    const canConfirm = canConfirmAttendance(ev, viewer.id)
+    const given = inAfterWindow(ev) ? await kudosGiven(ev.id, viewer.id) : new Map()
+    const me = people.find((p) => p.user_id === viewer.id)
+    const iCanPraise = inAfterWindow(ev) && me?.status === 'in' && me.attended !== false
     mine = {
       my_status: rsvp && rsvp.status !== 'out' ? rsvp.status : null,
       can_edit: canManage(ev, viewer),
@@ -144,7 +156,12 @@ export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
         name: p.display_name,
         status: p.status,
         message: p.message,
+        // Ob jemand da war, sieht nur, wer den Termin angelegt hat
+        attended: canConfirm ? (p.attended ?? null) : null,
+        can_kudos: iCanPraise && p.user_id !== viewer.id && p.status === 'in' && p.attended !== false,
+        my_kudos: given.get(p.user_id) ?? [],
       })),
+      after: { can_confirm: canConfirm, confirmed: canConfirm && (await attendanceConfirmed(ev.id)) },
     }
   }
   return {
