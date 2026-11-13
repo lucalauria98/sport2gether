@@ -42,6 +42,10 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let label: String
         /// Feste Adresse der Serie, fuehrt immer zum naechsten Termin (Aushang)
         var sharePath: String? = nil
+        /// "Jeden Montag und Dienstag", ohne Uhrzeit
+        var daysLabel: String? = nil
+        /// ISO-Wochentage, 1 Montag bis 7 Sonntag
+        var weekdays: [Int]? = nil
 
         var isActive: Bool { status == "active" }
         var isPaused: Bool { status == "paused" }
@@ -50,6 +54,8 @@ struct EventDetail: Decodable, Equatable, Sendable {
             case id, status, label
             case intervalWeeks = "interval_weeks"
             case sharePath = "share_path"
+            case daysLabel = "days_label"
+            case weekdays
         }
     }
 

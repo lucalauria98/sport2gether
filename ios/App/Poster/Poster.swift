@@ -42,7 +42,7 @@ extension Poster {
         if let series {
             let weekday = event.startsAt.formatted(.dateTime.weekday(.wide))
             when = [
-                (series.intervalWeeks == 2 ? "Jeden zweiten " : "Jeden ") + weekday,
+                series.daysLabel ?? ((series.intervalWeeks == 2 ? "Jeden zweiten " : "Jeden ") + weekday),
                 time,
                 "ab \(event.startsAt.formatted(.dateTime.day().month(.wide)))",
             ]

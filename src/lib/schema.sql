@@ -306,6 +306,10 @@ create table if not exists series (
   resumed_at        timestamptz,
   created_at        timestamptz not null default now()
 );
+-- Mehrere Wochentage (ISO 1 = Montag bis 7 = Sonntag), etwa Montag und
+-- Dienstag. Leer heisst: nur der Wochentag des ersten Termins.
+alter table series add column if not exists weekdays integer[];
+
 create index if not exists series_status_idx on series(status);
 -- Serien "nur mit Link" erzeugen auch nur solche Termine
 alter table series add column if not exists visibility text not null default 'public';

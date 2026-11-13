@@ -208,7 +208,7 @@ der eigene Stand und die Teilnehmenden dazu.
 - `visibility` ist `public` oder `link`. `share_path` ist der Pfad auf der
   Webseite zum Einladen: `/events/<id>`, bei „nur mit Link“ `/e/<geheim>`.
 - `series` ist `null` oder die Serie, zu der der Termin gehört (E13):
-  `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Dienstag um 18:00", "share_path": "/serie/…" }`.
+  `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Montag und Dienstag um 18:00", "days_label": "Jeden Montag und Dienstag", "weekdays": [1, 2], "share_path": "/serie/…" }`.
   `status` ist `active`, `paused` (Selbstpause nach zwei Terminen ohne
   Zusagen) oder `ended`. `share_path` ist die feste Adresse der Serie auf der
   Webseite, für Aushänge mit QR-Code (E17): Sie leitet immer zum laufenden
@@ -395,6 +395,12 @@ Angemeldet. Dieselben Regeln wie das Formular der Webseite.
   mit eigener Zusagenliste, wer die Serie angelegt hat, ist bei jedem dabei.
   Gleiche Uhrzeit auch über die Zeitumstellung. Nur der erste zählt zur
   Grenze von 10 Terminen am Tag. Ungültig: 400 mit `field: "repeat"`.
+- `repeat_days` (freiwillig, nur mit `repeat`): mehrere Wochentage, ISO von 1
+  (Montag) bis 7 (Sonntag), etwa `[1, 2]` für Montag und Dienstag. Der
+  Wochentag von `starts_at` (Ortszeit Berlin) muss dabei sein, sonst 400 mit
+  `field: "repeat_days"`. Es stehen dann so viele Termine im Voraus fest, wie
+  es Tage sind, mindestens zwei. Ohne `repeat_days` nur der Wochentag des
+  ersten Termins.
 - 201 mit dem neuen Termin. Wer anlegt, ist automatisch dabei.
 - 409, wenn sich am selben Ort ein öffentlicher Termin überschneidet, und
   `force` nicht wahr ist. Es wird nichts gesperrt, die App bietet Anschließen

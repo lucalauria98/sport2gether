@@ -786,6 +786,25 @@ check('Alle zwei Wochen', se.occurrence({ ...dst, interval_weeks: 2 }, 1).toISOS
 check('Beschreibung', se.seriesLabel(dst), 'Jeden Dienstag um 18:00')
 check('Beschreibung alle zwei Wochen', se.seriesLabel({ ...dst, interval_weeks: 2 }), 'Jeden zweiten Dienstag um 18:00')
 
+// Mehrere Wochentage: Montag und Mittwoch, der erste Termin ist Mittwoch, 21.10.
+const monWed = { first_starts_at: new Date('2026-10-21T16:00:00Z'), interval_weeks: 1, time_zone: tz, weekdays: [1, 3] }
+check('Montag und Mittwoch: Reihenfolge ueber die Zeitumstellung',
+  [0, 1, 2, 3].map((k) => se.occurrence(monWed, k).toISOString()),
+  ['2026-10-21T16:00:00.000Z', '2026-10-26T17:00:00.000Z', '2026-10-28T17:00:00.000Z', '2026-11-02T17:00:00.000Z'])
+check('Montag und Mittwoch alle zwei Wochen',
+  [0, 1, 2].map((k) => se.occurrence({ ...monWed, interval_weeks: 2 }, k).toISOString()),
+  ['2026-10-21T16:00:00.000Z', '2026-11-02T17:00:00.000Z', '2026-11-04T17:00:00.000Z'])
+check('Beschreibung mehrere Tage', se.seriesLabel(monWed), 'Jeden Montag und Mittwoch um 18:00')
+check('Beschreibung mehrere Tage alle zwei Wochen', se.seriesLabel({ ...monWed, interval_weeks: 2 }), 'Alle zwei Wochen Montag und Mittwoch um 18:00')
+check('Beschreibung drei Tage', se.seriesDaysLabel({ ...monWed, weekdays: [1, 3, 5] }), 'Jeden Montag, Mittwoch und Freitag')
+check('Beschreibung jeden Tag', se.seriesDaysLabel({ ...monWed, weekdays: [1, 2, 3, 4, 5, 6, 7] }), 'Jeden Tag')
+check('Tag des ersten Termins ist immer dabei', se.seriesDays({ ...monWed, weekdays: [1] }), [1, 3])
+const wednesday = new Date('2026-10-21T16:00:00Z')
+check('Wochentage: erster Tag fehlt', se.parseWeekdays([1, 2], wednesday).ok, false)
+check('Wochentage: nur der eine Tag', se.parseWeekdays([3], wednesday), { ok: true, weekdays: null })
+check('Wochentage: sortiert, doppelt raus', se.parseWeekdays([5, 3, 3], wednesday), { ok: true, weekdays: [3, 5] })
+check('Wochentage: Unsinn', [se.parseWeekdays('Mo', wednesday).ok, se.parseWeekdays([0, 3], wednesday).ok, se.parseWeekdays([], wednesday).ok], [false, false, false])
+
 const seriesStart = new Date(Date.now() + 2 * 86_400_000)
 seriesStart.setUTCSeconds(0, 0)
 const madeSeries = await ew.createEvent(annaU, place!.id, { ...base, activity: 'Basketball', starts_at: seriesStart.toISOString() }, true, 1)
@@ -836,6 +855,26 @@ check('Kuenftige Termine abgesagt', (await seriesEvents()).filter((e) => new Dat
 check('Ben erfaehrt es', (await query<{ user_id: string }>(`select user_id from notification where kind = 'cancelled'`)).some((r) => r.user_id === ben), true)
 check('Beendete Serie erzeugt nichts', await se.ensureUpcoming(sid, new Date(Date.now() + 30 * 86_400_000)), 0)
 const info = await se.seriesInfo(sid)
+
+// Serie an drei Tagen hintereinander: eine Woche im Voraus, also drei Termine
+const ella = await makeUser('Ella')
+const ellaU = { id: ella, is_admin: false }
+const threeStart = new Date(Date.now() + 2 * 86_400_000)
+threeStart.setUTCSeconds(0, 0)
+const wd0 = se.isoWeekday(threeStart, tz)
+const threeDays = [wd0, (wd0 % 7) + 1, ((wd0 + 1) % 7) + 1]
+check('Anlegen: erster Tag fehlt in den Wochentagen',
+  await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: threeStart.toISOString() }, true, 1, [(wd0 % 7) + 1]),
+  { ok: false, error: 'Der Wochentag des ersten Termins muss dabei sein.', field: 'repeat_days' })
+const three = await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: threeStart.toISOString() }, true, 1, threeDays)
+check('Serie an drei Tagen angelegt', three.ok, true)
+const threeSid = (await ev.getEvent(three.ok ? three.id : ''))!.series_id!
+const threeEvents = await query<{ starts_at: Date }>('select starts_at from event where series_id = $1 order by series_index', [threeSid])
+check('Drei Tage: drei Termine an drei Tagen hintereinander',
+  threeEvents.map((e) => Math.round((new Date(e.starts_at).getTime() - threeStart.getTime()) / 86_400_000)), [0, 1, 2])
+const threeInfo = await se.seriesInfo(threeSid)
+check('Info fuer die App: Wochentage', [threeInfo?.weekdays.length, threeInfo?.days_label.startsWith('Jeden ')], [3, true])
+await se.endSeries(threeSid)
 check('Info fuer die App', [info?.status, info?.interval_weeks, info?.label.startsWith('Jeden '), info?.share_path], ['ended', 1, true, `/serie/${sid}`])
 const endedTarget = await se.seriesTarget(sid)
 check('Aushang einer beendeten Serie: letzter Termin, der sagt, was los ist',

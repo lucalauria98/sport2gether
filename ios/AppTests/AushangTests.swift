@@ -82,6 +82,16 @@ struct AushangTests {
         #expect(poster.notes.last == Poster.permissionNote)
     }
 
+    @Test func serieAnMehrerenTagen() throws {
+        let days = Self.weekly.replacingOccurrences(
+            of: #""share_path":"/serie/s1"}"#,
+            with: #""share_path":"/serie/s1","days_label":"Alle zwei Wochen Montag und Dienstag","weekdays":[1,2]}"#)
+        let event = try Self.event(series: days)
+        #expect(event.series?.weekdays == [1, 2])
+        let poster = try #require(Poster(event: event))
+        #expect(poster.when.first == "Alle zwei Wochen Montag und Dienstag")
+    }
+
     @Test func pausierteSerieZeigtAufDenTermin() throws {
         let paused = Self.weekly.replacingOccurrences(of: "\"active\"", with: "\"paused\"")
         let poster = try #require(Poster(event: Self.event(series: paused, customTitle: nil)))

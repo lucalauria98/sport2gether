@@ -38,6 +38,35 @@ struct TerminAnlegenTests {
         #expect(json["repeat"] as? String == "biweekly")
     }
 
+    /// Mehrere Wochentage: der Tag des ersten Termins ist immer dabei
+    @Test func wiederholungAnMehrerenTagen() throws {
+        let model = EventFormModel(mode: .create(placeID: "p1", placeName: "Bolz"))
+        model.activityChoice = "Fußball"
+        // Dienstag, 17.11.2026, 18:00 in Berlin
+        model.startsAt = try #require(ISO8601DateFormatter().date(from: "2026-11-17T17:00:00Z"))
+        #expect(model.startWeekday == 2)
+        model.repetition = .weekly
+        model.toggleDay(1)
+        model.toggleDay(2) // fest, laesst sich nicht abwaehlen
+        #expect(model.repeatDays == [1, 2])
+        #expect(model.repetitionSummary?.hasPrefix("Jeden Montag und Dienstag um ") == true)
+
+        let json = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
+        #expect(json["repeat_days"] as? [Int] == [1, 2])
+
+        model.repetition = .never
+        let once = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
+        #expect(once["repeat_days"] == nil, "Ohne Wiederholung keine Tage")
+    }
+
+    @Test func beschriftungDerTage() {
+        #expect(Weekday.label(days: [2], everySecondWeek: false) == "Jeden Dienstag")
+        #expect(Weekday.label(days: [2], everySecondWeek: true) == "Jeden zweiten Dienstag")
+        #expect(Weekday.label(days: [1, 3, 5], everySecondWeek: false) == "Jeden Montag, Mittwoch und Freitag")
+        #expect(Weekday.label(days: [1, 3], everySecondWeek: true) == "Alle zwei Wochen Montag und Mittwoch")
+        #expect(Weekday.label(days: Array(1...7), everySecondWeek: false) == "Jeden Tag")
+    }
+
     @Test func aktivitaetenSuche() {
         let list = [Activity(key: "fussball", label: "Fußball"), Activity(key: "tennis", label: "Tennis"),
                     Activity(key: "tischtennis", label: "Tischtennis")]

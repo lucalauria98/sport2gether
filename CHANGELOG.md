@@ -7,6 +7,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Serien an mehreren Wochentagen (E13)**: Unter „Wiederholen“ stehen jetzt
+  Mo bis So zum Antippen, etwa „Jeden Montag und Dienstag um 18:00“ oder
+  „Alle zwei Wochen Montag und Mittwoch“. Der Tag des ersten Termins ist immer
+  dabei, die Vorschau zeigt, was herauskommt. Es stehen die Termine einer Woche
+  im Voraus fest. Alle Tage gehören zu einer Serie mit einem Gruppenchat.
 - **Gruppenchat an jedem Termin (E21)**: Wer zusagt oder auf der Warteliste
   steht, und wer den Termin angelegt hat, schreibt im Gruppenchat mit. Bei einer
   Serie gibt es einen Chat für alle Wochen, die feste Gruppe entsteht so von
@@ -195,6 +200,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - **„In deiner Nähe“ zeigte Termine, die heute schon vorbei waren**, etwa um
   10 Uhr noch den Termin von 8 bis 9 Uhr. Jetzt stehen dort nur laufende und
   kommende Termine.
+- **„Trotzdem eigenen Termin anlegen“ war für Bedienhilfen wie VoiceOver nicht
+  als eigener Knopf erkennbar**, weil der Hinweisbereich seine Kennung an alle
+  Knöpfe darin weitergab.
 - **Kalendereintrag eines Termins „nur mit Link“** verwies auf eine Seite, die
   es nicht gibt. Jetzt steht dort der Einladungslink.
 - **Ohne Versanddienst konnte sich in Produktion niemand anmelden**, ohne dass

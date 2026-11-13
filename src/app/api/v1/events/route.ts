@@ -49,7 +49,8 @@ export async function POST(request: Request) {
   }
   // An einem neuen Treffpunkt kann es keine Ueberschneidung geben
   const force = body.force === true || meetpointId !== null
-  const result = await createEvent(user, placeId, raw, force, repeatWeeks)
+  // Mehrere Wochentage, etwa Montag und Dienstag: [1, 2]
+  const result = await createEvent(user, placeId, raw, force, repeatWeeks, body.repeat_days ?? null)
   if (!result.ok && meetpointId) await deleteUnusedMeetpoint(meetpointId)
 
   if (!result.ok) {

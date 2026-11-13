@@ -16,7 +16,7 @@ import { checkLimit } from './limits'
 import { notify } from './notify'
 import { getPlace } from './places'
 import { formatFull } from './format'
-import { startSeries } from './series'
+import { parseWeekdays, startSeries } from './series'
 
 /**
  * Termine anlegen und aendern. Webformular und App (/api/v1) laufen beide
@@ -150,6 +150,8 @@ export async function createEvent(
   force: boolean,
   /** 0 einmalig, 1 jede Woche, 2 jede zweite Woche (E13) */
   repeatWeeks: 0 | 1 | 2 = 0,
+  /** Bei Wiederholung: ISO-Wochentage, etwa [1, 2] fuer Montag und Dienstag */
+  repeatDays: unknown = null,
 ): Promise<CreateResult> {
   const place = z.uuid().safeParse(placeId).success ? await getPlace(placeId) : null
   if (!place) return { ok: false, error: 'Diesen Ort gibt es nicht mehr.', field: 'place_id' }
@@ -157,6 +159,13 @@ export async function createEvent(
   const parsed = parseEventInput(raw)
   if (!parsed.ok) return parsed
   const d = parsed.data
+
+  let weekdays: number[] | null = null
+  if (repeatWeeks > 0) {
+    const days = parseWeekdays(repeatDays, d.starts_at)
+    if (!days.ok) return { ok: false, error: days.error, field: 'repeat_days' }
+    weekdays = days.weekdays
+  }
 
   if (!force) {
     const conflicts = await overlapping(place.id, d.starts_at, d.duration_min)
@@ -189,7 +198,7 @@ export async function createEvent(
 
   await joinEvent(row!.id, user.id, null)
   // Serie: dieser Termin ist der erste, der naechste entsteht gleich mit
-  if (repeatWeeks > 0) await startSeries(row!.id, repeatWeeks as 1 | 2)
+  if (repeatWeeks > 0) await startSeries(row!.id, repeatWeeks as 1 | 2, weekdays)
   // Abonnenten des Orts und des Umkreises sowie alle, die dem Ersteller
   // folgen, erfahren davon. Nur bei oeffentlichen Terminen.
   await fanOutNewEvent(row!.id)

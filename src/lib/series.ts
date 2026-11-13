@@ -35,6 +35,8 @@ export type SeriesRow = {
   min_participants: number | null
   status: 'active' | 'paused' | 'ended'
   visibility: 'public' | 'link'
+  /** ISO-Wochentage (1 Montag bis 7 Sonntag), leer: nur der des ersten Termins */
+  weekdays: number[] | null
   resumed_at: Date | null
   created_at: Date
 }
@@ -76,32 +78,110 @@ export function zonedToUtc(p: Parts, tz: string): Date {
   return new Date(t)
 }
 
-/** Beginn des k-ten Termins einer Serie (k ab 0). */
-export function occurrence(
-  s: Pick<SeriesRow, 'first_starts_at' | 'interval_weeks' | 'time_zone'>,
-  k: number,
-): Date {
+/** ISO-Wochentag (1 Montag bis 7 Sonntag) eines Zeitpunkts in der Zeitzone. */
+export function isoWeekday(date: Date, tz: string): number {
+  const p = zoned(date, tz)
+  const d = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()
+  return d === 0 ? 7 : d
+}
+
+type Timing = Pick<SeriesRow, 'first_starts_at' | 'interval_weeks' | 'time_zone'> & {
+  weekdays?: number[] | null
+}
+
+/** Die Wochentage der Serie, sortiert. Der des ersten Termins ist immer dabei. */
+export function seriesDays(s: Timing): number[] {
+  const first = isoWeekday(new Date(s.first_starts_at), s.time_zone)
+  return [...new Set([first, ...(s.weekdays ?? [])])].sort((a, b) => a - b)
+}
+
+/**
+ * Beginn des k-ten Termins einer Serie (k ab 0, 0 ist der erste Termin).
+ *
+ * Die Termine sind alle gewaehlten Wochentage, ab dem ersten Termin, in jeder
+ * (bei interval_weeks 2 jeder zweiten) Woche, immer zur gleichen Ortszeit. In
+ * der ersten Woche fehlen die Tage vor dem ersten Termin.
+ */
+export function occurrence(s: Timing, k: number): Date {
   const p = zoned(new Date(s.first_starts_at), s.time_zone)
-  const day = new Date(Date.UTC(p.y, p.m - 1, p.d + k * 7 * s.interval_weeks))
+  const days = seriesDays(s)
+  const n = days.length
+  const first = isoWeekday(new Date(s.first_starts_at), s.time_zone)
+  const j0 = days.indexOf(first)
+  const inFirstWeek = n - j0
+  let week: number
+  let weekday: number
+  if (k < inFirstWeek) {
+    week = 0
+    weekday = days[j0 + k]!
+  } else {
+    const rest = k - inFirstWeek
+    week = 1 + Math.floor(rest / n)
+    weekday = days[rest % n]!
+  }
+  // Vom Montag der ersten Woche aus zaehlen
+  const offset = week * 7 * s.interval_weeks + (weekday - first)
+  const day = new Date(Date.UTC(p.y, p.m - 1, p.d + offset))
   return zonedToUtc(
     { y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate(), h: p.h, mi: p.mi },
     s.time_zone,
   )
 }
 
-/** "Jeden Dienstag um 18:00" oder "Jeden zweiten Dienstag um 18:00" */
-export function seriesLabel(
-  s: Pick<SeriesRow, 'first_starts_at' | 'interval_weeks' | 'time_zone'>,
-): string {
-  const start = new Date(s.first_starts_at)
-  const weekday = new Intl.DateTimeFormat('de-DE', { timeZone: s.time_zone, weekday: 'long' }).format(start)
+const WEEKDAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+
+function joinGerman(items: string[]): string {
+  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} und ${items.at(-1)}`
+}
+
+/** "Jeden Dienstag", "Jeden zweiten Dienstag", "Jeden Montag und Mittwoch", "Jeden Tag" */
+export function seriesDaysLabel(s: Timing): string {
+  const days = seriesDays(s)
+  const names = joinGerman(days.map((d) => WEEKDAY_NAMES[d - 1]!))
+  if (s.interval_weeks === 2) {
+    if (days.length === 1) return `Jeden zweiten ${names}`
+    return days.length === 7 ? 'Jeden Tag, alle zwei Wochen' : `Alle zwei Wochen ${names}`
+  }
+  return days.length === 7 ? 'Jeden Tag' : `Jeden ${names}`
+}
+
+/** "Jeden Dienstag um 18:00", "Jeden Montag und Mittwoch um 18:00" */
+export function seriesLabel(s: Timing): string {
   const time = new Intl.DateTimeFormat('de-DE', {
     timeZone: s.time_zone,
     hour: '2-digit',
     minute: '2-digit',
-  }).format(start)
-  return `${s.interval_weeks === 2 ? 'Jeden zweiten' : 'Jeden'} ${weekday} um ${time}`
+  }).format(new Date(s.first_starts_at))
+  return `${seriesDaysLabel(s)} um ${time}`
 }
+
+/** Wie viele Termine im Voraus feststehen: zwei, bei mehr Wochentagen eine Woche. */
+function aheadOf(s: Timing): number {
+  return Math.max(AHEAD, seriesDays(s).length)
+}
+
+/**
+ * Wochentage beim Anlegen pruefen. Ergibt die Liste fuer die Datenbank (null
+ * bei nur einem Tag) oder einen Fehler. Der Tag des ersten Termins muss dabei
+ * sein, sonst waere der erste Termin nicht Teil der Serie.
+ */
+export function parseWeekdays(
+  raw: unknown,
+  startsAt: Date,
+  tz = DEFAULT_TZ,
+): { ok: true; weekdays: number[] | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, weekdays: null }
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 7 || !raw.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)) {
+    return { ok: false, error: 'Bitte wähle die Wochentage von Montag bis Sonntag.' }
+  }
+  const days = [...new Set(raw as number[])].sort((a, b) => a - b)
+  if (!days.includes(isoWeekday(startsAt, tz))) {
+    return { ok: false, error: 'Der Wochentag des ersten Termins muss dabei sein.' }
+  }
+  return { ok: true, weekdays: days.length === 1 ? null : days }
+}
+
+export const DEFAULT_TZ = 'Europe/Berlin'
 
 // ---------------------------------------------------------------------------
 // Anlegen, Termine erzeugen, pausieren, beenden
@@ -115,15 +195,20 @@ export async function getSeries(id: string): Promise<SeriesRow | null> {
  * Macht aus einem gerade angelegten Termin den ersten einer Serie und
  * erzeugt den naechsten.
  */
-export async function startSeries(eventId: string, intervalWeeks: 1 | 2): Promise<string> {
+export async function startSeries(
+  eventId: string,
+  intervalWeeks: 1 | 2,
+  weekdays: number[] | null = null,
+): Promise<string> {
   const row = await queryOne<{ id: string }>(
     `insert into series (place_id, creator_id, activity, title, description, first_starts_at,
-                         interval_weeks, duration_min, max_participants, min_participants, visibility)
+                         interval_weeks, duration_min, max_participants, min_participants, visibility,
+                         weekdays)
      select place_id, creator_id, activity, title, description, starts_at,
-            $2, duration_min, max_participants, min_participants, visibility
+            $2, duration_min, max_participants, min_participants, visibility, $3::integer[]
        from event where id = $1
      returning id`,
-    [eventId, intervalWeeks],
+    [eventId, intervalWeeks, weekdays],
   )
   await exec('update event set series_id = $2, series_index = 0 where id = $1', [eventId, row!.id])
   await ensureUpcoming(row!.id)
@@ -145,11 +230,17 @@ export async function ensureUpcoming(seriesId: string, now: Date = new Date()): 
   }
 
   const periodMs = 7 * 86_400_000 * s.interval_weeks
-  // Ab ungefaehr jetzt suchen, nicht ab dem ersten Termin vor Jahren
-  let k = Math.max(0, Math.floor((now.getTime() - new Date(s.first_starts_at).getTime()) / periodMs) - 1)
+  const days = seriesDays(s)
+  const n = days.length
+  const inFirstWeek = n - days.indexOf(isoWeekday(new Date(s.first_starts_at), s.time_zone))
+  const want = aheadOf(s)
+  // Ab ungefaehr jetzt suchen, nicht ab dem ersten Termin vor Jahren:
+  // eine Woche (Periode) vor jetzt, deren erster Termin hat diesen Index
+  const periods = Math.floor((now.getTime() - new Date(s.first_starts_at).getTime()) / periodMs) - 1
+  let k = periods <= 0 ? 0 : inFirstWeek + (periods - 1) * n
   let ahead = 0
   let created = 0
-  for (let guard = 0; ahead < AHEAD && guard < AHEAD + 4; guard++, k++) {
+  for (let guard = 0; ahead < want && guard < want + 3 * n + 4; guard++, k++) {
     const startsAt = occurrence(s, k)
     if (startsAt.getTime() <= now.getTime()) continue
     ahead++
@@ -317,6 +408,8 @@ export async function seriesInfo(seriesId: string | null) {
     interval_weeks: s.interval_weeks,
     status: s.status,
     label: seriesLabel(s),
+    days_label: seriesDaysLabel(s),
+    weekdays: seriesDays(s),
     share_path: seriesPath(s.id),
   }
 }

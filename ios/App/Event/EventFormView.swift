@@ -61,16 +61,26 @@ struct EventFormView: View {
                     }
                     .accessibilityIdentifier("form.duration")
                     if !model.isEditing {
-                        Picker("Wiederholen", selection: $model.repetition) {
+                        Picker("Wiederholen", selection: $model.repetition.animation()) {
                             ForEach(EventFormModel.Repetition.allCases) { Text($0.label).tag($0) }
                         }
                         .accessibilityIdentifier("form.repeat")
+                        if let summary = model.repetitionSummary {
+                            VStack(alignment: .leading, spacing: 8) {
+                                WeekdayChips(model: model)
+                                Text(summary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("form.repeatSummary")
+                            }
+                            .padding(.vertical, 4)
+                        }
                     }
                 } footer: {
                     fieldFooter(
-                        model.error(for: "starts_at", "duration_min", "repeat"),
+                        model.error(for: "starts_at", "duration_min", "repeat", "repeat_days"),
                         hint: model.repetition == .never ? nil
-                            : "Es stehen immer die nächsten zwei Termine fest, jeder mit eigenen Zusagen. Sagt zweimal hintereinander niemand zu, pausiert die Serie."
+                            : "Der Tag des ersten Termins ist immer dabei. Es stehen immer die nächsten Termine fest, bei mehreren Tagen eine Woche, jeder mit eigenen Zusagen. Ein Gruppenchat für alle. Sagt zweimal hintereinander niemand zu, pausiert die Serie."
                     )
                 }
                 .id("time")
@@ -187,18 +197,20 @@ struct EventFormView: View {
             }
             .accessibilityIdentifier("form.force")
         } header: {
+            // Nur die Ueberschrift kennzeichnen. Am ganzen Abschnitt wuerde die
+            // Kennung die der Knoepfe darin ueberdecken (form.force).
             Text("Hier ist zu der Zeit schon etwas los")
+                .accessibilityIdentifier("form.conflicts")
         } footer: {
             Text("Schließ dich an, dann seid ihr mehr. Oder leg trotzdem deinen eigenen Termin an, der Platz gehört niemandem.")
         }
-        .accessibilityIdentifier("form.conflicts")
     }
 
     /// Abschnitt zu einem Feld aus der Fehlermeldung des Servers
     static func section(for field: String?) -> String {
         switch field {
         case "activity": "activity"
-        case "starts_at", "duration_min", "repeat": "time"
+        case "starts_at", "duration_min", "repeat", "repeat_days": "time"
         case "max_participants", "min_participants": "people"
         case "title", "description": "text"
         default: "top"
@@ -299,5 +311,35 @@ struct ActivityPicker: View {
         }
         .tint(.primary)
         .accessibilityIdentifier(tag == EventFormModel.customTag ? "activity.custom" : "activity.\(label)")
+    }
+}
+
+/// Mo bis So zum Antippen. Der Tag des ersten Termins ist fest gewaehlt.
+private struct WeekdayChips: View {
+    let model: EventFormModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(1...7, id: \.self) { day in
+                let selected = model.repeatDays.contains(day)
+                let fixed = day == model.startWeekday
+                Button {
+                    model.toggleDay(day)
+                } label: {
+                    Text(Weekday.short[day - 1])
+                        .font(.subheadline.weight(selected ? .bold : .regular))
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .foregroundStyle(selected ? Color.white : Color.primary)
+                        .background(selected ? Color.accentColor : Color(.secondarySystemBackground),
+                                    in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                // Nicht .disabled: das graut aus, als waere der Tag nicht dabei
+                .allowsHitTesting(!fixed)
+                .accessibilityLabel(Weekday.names[day - 1])
+                .accessibilityValue(fixed ? "Tag des ersten Termins" : selected ? "ausgewählt" : "")
+                .accessibilityIdentifier("form.day.\(day)")
+            }
+        }
     }
 }

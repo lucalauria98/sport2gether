@@ -102,6 +102,13 @@ final class AblaufTests: XCTestCase {
         // Jede Woche (E13)
         app.buttons["form.repeat"].tap()
         app.buttons["Jede Woche"].tap()
+        // Einen zweiten Wochentag dazu, der des ersten Termins ist fest
+        let extraDay = (1...7).map { app.buttons["form.day.\($0)"] }
+            .first { $0.waitForExistence(timeout: 2) && ($0.value as? String ?? "").isEmpty }
+        XCTAssertNotNil(extraDay, "Keine Wochentage zum Antippen")
+        extraDay?.tap()
+        XCTAssertTrue(element("form.repeatSummary").label.contains(" und "), "Zwei Tage nicht in der Vorschau")
+        snapshot("4a-wochentage")
         let titleField = app.textFields["form.title"]
         app.swipeUp()
         titleField.tap()
@@ -115,6 +122,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), "Neuer Termin nicht zu sehen")
         XCTAssertTrue(element("event.going.me").exists, "Wer anlegt, ist nicht dabei")
         XCTAssertTrue(element("event.series").exists, "Serie nicht zu sehen")
+        XCTAssertTrue(app.staticTexts["event.series"].label.contains(" und "), "Serie nicht an zwei Tagen")
         snapshot("5-angelegt")
 
         // In den Kalender: Apples Fenster kommt ausgefuellt
