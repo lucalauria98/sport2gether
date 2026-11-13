@@ -11,6 +11,7 @@ import {
   hasEnded,
   myRsvp,
   participants,
+  sharePath,
   type EventWithPlace,
 } from './events'
 
@@ -151,7 +152,7 @@ export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
     },
     visibility: ev.visibility,
     // Zum Teilen: Termine "nur mit Link" haben eine geheime Adresse
-    share_path: ev.visibility === 'link' ? `/e/${ev.share_slug}` : `/events/${ev.id}`,
+    share_path: sharePath(ev),
     creator: { name: ev.creator_name },
     going: c.going,
     max_participants: ev.max_participants,

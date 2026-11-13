@@ -7,6 +7,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Aushang mit QR-Code (E17)**: Auf jeder Terminseite und jeder Ortsseite der
+  App gibt es „Aushang mit QR-Code“. Das ergibt ein A4-Blatt mit Sportart,
+  Titel, Zeit, Ort und einem großen QR-Code, etwa für das schwarze Brett im
+  Fitnessstudio. „Drucken“ öffnet das Druckfenster von iOS, „Als PDF“ teilt die
+  Datei oder legt sie in „Dateien“ ab. Der Code führt auf die Webseite des
+  Termins, die man ohne Anmeldung lesen kann. Bei einer Serie steht „Jeden
+  Dienstag“ auf dem Blatt, und der Code führt immer zum nächsten Termin, der
+  Aushang bleibt also gültig. Bei Terminen „nur mit Link“ kann nur aushängen,
+  wer den Termin angelegt hat.
 - **iPhone-App: Startseite „In deiner Nähe“ statt Karte**: Beim ersten Start
   gibt man seine Postleitzahl ein oder tippt „Meinen Standort verwenden“ und
   wählt einen Umkreis (1 bis 50 km). Die Startseite zeigt dann die kommenden
@@ -165,6 +174,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   heißt jetzt „Die Wunschzahl kann nicht größer sein als die Höchstzahl.“
 
 ### Behoben
+
+- **„In deiner Nähe“ zeigte Termine, die heute schon vorbei waren**, etwa um
+  10 Uhr noch den Termin von 8 bis 9 Uhr. Jetzt stehen dort nur laufende und
+  kommende Termine.
+- **Kalendereintrag eines Termins „nur mit Link“** verwies auf eine Seite, die
+  es nicht gibt. Jetzt steht dort der Einladungslink.
 - **Ohne Versanddienst konnte sich in Produktion niemand anmelden**, ohne dass
   es jemand gemerkt hätte: der Anmeldelink wurde nur in der Entwicklung
   angezeigt und keine E-Mail versendet. Jetzt sagt die Anmeldung klar, dass

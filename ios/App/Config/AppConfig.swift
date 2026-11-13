@@ -25,6 +25,11 @@ enum AppConfig {
         apiBaseURL.appending(path: path)
     }
 
+    /// Wie webPage, fuer Pfade vom Server mit fuehrendem Schraegstrich.
+    static func webPage(path: String) -> URL {
+        webPage(String(path.drop { $0 == "/" }))
+    }
+
     /// Der Name der App, an genau einer Stelle (APP_DISPLAY_NAME).
     static let displayName: String =
         Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "App"

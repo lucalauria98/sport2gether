@@ -1,6 +1,6 @@
 import { after } from 'next/server'
 import { exec, query, queryOne } from './db'
-import { cancelEvent, eventTitle, joinEvent, newSlug } from './events'
+import { cancelEvent, eventTitle, joinEvent, newSlug, sharePath, type EventRow } from './events'
 import { notify } from './notify'
 
 /**
@@ -276,6 +276,37 @@ export function maybeRefreshSeries(now: number = Date.now()): void {
   }
 }
 
+/** Feste Adresse einer Serie, Ziel der QR-Codes auf Aushaengen (E17). */
+export function seriesPath(seriesId: string): string {
+  return `/serie/${seriesId}`
+}
+
+/**
+ * Wohin die feste Adresse fuehrt: zum laufenden oder naechsten Termin, der
+ * nicht abgesagt ist. Gibt es keinen mehr (beendet, pausiert), zum letzten,
+ * der dann selbst sagt, was los ist. Unbekannte Serie: null.
+ */
+export async function seriesTarget(seriesId: string, now: Date = new Date()): Promise<string | null> {
+  if (!(await getSeries(seriesId))) return null
+  await ensureUpcoming(seriesId, now)
+  type Target = Pick<EventRow, 'id' | 'visibility' | 'share_slug'>
+  const next = await queryOne<Target>(
+    `select id, visibility, share_slug from event
+      where series_id = $1 and status = 'active'
+        and starts_at + make_interval(mins => duration_min) > $2
+      order by starts_at
+      limit 1`,
+    [seriesId, now],
+  )
+  const target =
+    next ??
+    (await queryOne<Target>(
+      `select id, visibility, share_slug from event where series_id = $1 order by starts_at desc limit 1`,
+      [seriesId],
+    ))
+  return target ? sharePath(target) : null
+}
+
 /** Was die App zur Serie eines Termins braucht. */
 export async function seriesInfo(seriesId: string | null) {
   if (!seriesId) return null
@@ -286,5 +317,6 @@ export async function seriesInfo(seriesId: string | null) {
     interval_weeks: s.interval_weeks,
     status: s.status,
     label: seriesLabel(s),
+    share_path: seriesPath(s.id),
   }
 }

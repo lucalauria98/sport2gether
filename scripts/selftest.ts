@@ -796,6 +796,7 @@ const seriesEvents = async () =>
   query<{ id: string; series_index: number; starts_at: Date; status: string }>(
     'select id, series_index, starts_at, status from event where series_id = $1 order by series_index', [sid])
 check('Zwei Termine im Voraus', (await seriesEvents()).map((e) => e.series_index), [0, 1])
+check('Aushang: feste Adresse fuehrt zum ersten Termin', await se.seriesTarget(sid), `/events/${firstEv.id}`)
 const secondOcc = (await seriesEvents())[1]!
 check('Zweiter Termin eine Woche spaeter, gleiche Uhrzeit', new Date(secondOcc.starts_at).getTime() - seriesStart.getTime() < 8 * 86_400_000 && new Date(secondOcc.starts_at).getTime() - seriesStart.getTime() > 6 * 86_400_000, true)
 check('Anna ist auch beim zweiten Termin dabei', (await ev.myRsvp(secondOcc.id, anna))?.status, 'in')
@@ -810,6 +811,8 @@ check('Einzeln abgesagt bleibt abgesagt', await se.ensureUpcoming(sid), 0)
 const dayAfterFirst = new Date(seriesStart.getTime() + 86_400_000)
 check('Nach dem ersten Termin entsteht der naechste', await se.ensureUpcoming(sid, dayAfterFirst), 1)
 check('Index zaehlt weiter', (await seriesEvents()).map((e) => e.series_index), [0, 1, 2])
+check('Aushang: nach dem ersten Termin zum naechsten, Abgesagter wird uebersprungen',
+  await se.seriesTarget(sid, dayAfterFirst), `/events/${(await seriesEvents())[2]!.id}`)
 
 // Selbstpause: zwei vergangene Termine nur mit Anna
 await exec(`update event set status = 'active' where id = $1`, [secondOcc.id])
@@ -833,7 +836,11 @@ check('Kuenftige Termine abgesagt', (await seriesEvents()).filter((e) => new Dat
 check('Ben erfaehrt es', (await query<{ user_id: string }>(`select user_id from notification where kind = 'cancelled'`)).some((r) => r.user_id === ben), true)
 check('Beendete Serie erzeugt nichts', await se.ensureUpcoming(sid, new Date(Date.now() + 30 * 86_400_000)), 0)
 const info = await se.seriesInfo(sid)
-check('Info fuer die App', [info?.status, info?.interval_weeks, info?.label.startsWith('Jeden ')], ['ended', 1, true])
+check('Info fuer die App', [info?.status, info?.interval_weeks, info?.label.startsWith('Jeden '), info?.share_path], ['ended', 1, true, `/serie/${sid}`])
+const endedTarget = await se.seriesTarget(sid)
+check('Aushang einer beendeten Serie: letzter Termin, der sagt, was los ist',
+  endedTarget, `/events/${(await seriesEvents()).at(-1)!.id}`)
+check('Aushang: unbekannte Serie', await se.seriesTarget('00000000-0000-4000-8000-000000000000'), null)
 
 // --- Treffpunkte, nur mit Link, Feedback (KONZEPT.md E20) -------------------
 
@@ -854,6 +861,17 @@ check('Karte aller Orte: Treffpunkt fehlt', (await pl.placesInBBox(7.0, 51.16, 7
 check('Karte mit Terminen: Treffpunkt da', (await pl.placesInBBox(7.0, 51.16, 7.03, 51.18, [], 2000, [], true)).some((p) => p.id === mpId), true)
 check('Suche findet den Treffpunkt nicht', (await pl.searchPlaces('Weiher')).length, 0)
 check('In deiner Naehe: Termin am Treffpunkt', (await ar.eventsInAreas([h])).some((e) => mpEvent.ok && e.id === mpEvent.id), true)
+const ranAt = async (minutesAgo: number, duration: number) =>
+  (await queryOne<{ id: string }>(
+    `insert into event (place_id, creator_id, activity, starts_at, duration_min, share_slug)
+     values ($1, $2, 'Frisbee', now() - make_interval(mins => $3), $4, $5) returning id`,
+    [mpId, mia, minutesAgo, duration, ev.newSlug()],
+  ))!.id
+const overEv = await ranAt(100, 60)
+const runningEv = await ranAt(30, 90)
+const feedIds = (await ar.eventsInAreas([h])).map((e) => e.id)
+check('In deiner Naehe: vorbei fehlt, laufend bleibt', [feedIds.includes(overEv), feedIds.includes(runningEv)], [false, true])
+await exec('delete from event where id = any($1)', [[overEv, runningEv]])
 const mpDetail = await api.eventDetail((await ev.getEvent(mpEvent.ok ? mpEvent.id : ''))!, null)
 check('API: Treffpunkt gekennzeichnet, Teilen ueber /events', [mpDetail.place.meetpoint, mpDetail.share_path.startsWith('/events/')], [true, true])
 check('Treffpunkt zaehlt nicht als neuer Ort', await lim.checkLimit(miaU, 'place'), null)
@@ -870,6 +888,8 @@ const privDetail = await api.eventDetail((await ev.getEvent(privateEv.ok ? priva
 check('Nur mit Link: Teilen ueber /e/', privDetail.share_path.startsWith('/e/'), true)
 const privSeries = (await ev.getEvent(privateEv.ok ? privateEv.id : ''))!.series_id
 check('Serie nur mit Link erzeugt nur solche Termine', (await query<{ visibility: string }>('select visibility from event where series_id = $1', [privSeries])).map((r) => r.visibility), ['link', 'link'])
+check('Aushang einer Serie nur mit Link fuehrt zum geheimen Link',
+  await se.seriesTarget(privSeries!), `/e/${(await ev.getEvent(privateEv.ok ? privateEv.id : ''))!.share_slug}`)
 
 console.log('\nFeedback')
 await exec(`insert into feedback (user_id, text) values ($1, 'Dunkelmodus bitte')`, [mia])

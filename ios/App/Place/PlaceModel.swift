@@ -35,10 +35,12 @@ struct PlaceDetail: Decodable, Equatable, Sendable {
     let features: [NamedKey]
     let access: NamedKey
     let isPaid: Bool
+    /// Frei gewaehlter Treffpunkt (E20), dafuer gibt es keinen Aushang
+    var meetpoint: Bool? = nil
     let events: [EventSummary]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, lat, lon, street, description, features, access, events
+        case id, name, lat, lon, street, description, features, access, events, meetpoint
         case isPaid = "is_paid"
     }
 }

@@ -53,7 +53,8 @@ Mit `&events=1` kommen nur Orte mit kommenden Terminen, dann aber jeder Zugang
 
 Ein Ort mit seinen kommenden Terminen. Termine mit Sichtbarkeit „nur mit Link“
 fehlen. Abgesagte Termine stehen drin, mit `status: "cancelled"`. Unbekannter oder
-ausgeblendeter Ort: 404.
+ausgeblendeter Ort: 404. `meetpoint` ist wahr bei einem frei gewählten
+Treffpunkt (E20); dafür bietet die App keinen Aushang an.
 
 ```json
 {
@@ -66,6 +67,7 @@ ausgeblendeter Ort: 404.
   "features": [{ "key": "fussball", "label": "Fußball" }],
   "access": { "key": "public", "label": "Öffentlich" },
   "is_paid": false,
+  "meetpoint": false,
   "events": [
     {
       "id": "7d2f6c3a-1c1e-4a7e-8d0b-3a6f6f0c2b44",
@@ -126,8 +128,9 @@ sonst `null`. Jeder Zugang, `access` sagt welcher.
 
 ## `POST /api/v1/events/nearby`
 
-„In deiner Nähe“: kommende öffentliche Termine in den Gegenden der App,
-aufsteigend nach Beginn, höchstens 100. POST, weil die Gegenden im Rumpf stehen;
+„In deiner Nähe“: laufende und kommende öffentliche Termine in den Gegenden
+der App, aufsteigend nach Beginn, höchstens 100. Vorbei heißt: Beginn plus
+Dauer liegt in der Vergangenheit. POST, weil die Gegenden im Rumpf stehen;
 gespeichert wird dabei nichts. Abgesagte Termine und „nur mit Link“ fehlen.
 
 ```json
@@ -205,9 +208,12 @@ der eigene Stand und die Teilnehmenden dazu.
 - `visibility` ist `public` oder `link`. `share_path` ist der Pfad auf der
   Webseite zum Einladen: `/events/<id>`, bei „nur mit Link“ `/e/<geheim>`.
 - `series` ist `null` oder die Serie, zu der der Termin gehört (E13):
-  `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Dienstag um 18:00" }`.
+  `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Dienstag um 18:00", "share_path": "/serie/…" }`.
   `status` ist `active`, `paused` (Selbstpause nach zwei Terminen ohne
-  Zusagen) oder `ended`.
+  Zusagen) oder `ended`. `share_path` ist die feste Adresse der Serie auf der
+  Webseite, für Aushänge mit QR-Code (E17): Sie leitet immer zum laufenden
+  oder nächsten Termin weiter, bei „nur mit Link“ zu dessen geheimer Adresse.
+  Gibt es keinen mehr, zum letzten Termin.
 
 ## `GET /api/v1/activities?place_id=…`
 

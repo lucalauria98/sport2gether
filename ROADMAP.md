@@ -109,7 +109,7 @@ das, was Nutzer melden.
 | Muss | Änderung an der Serie macht Zusagen ungültig, alle sagen neu zu | KONZEPT E13 |
 | Muss | Ansicht für Meldungen und Vorschläge (nur Admin) | KONZEPT E11 |
 | Soll | Ort umbenennen und Ausstattung korrigieren, Import überschreibt nicht | `name_edited` |
-| Soll | QR-Code pro Ort erzeugen und drucken | KONZEPT E17 |
+| Soll | QR-Code pro Ort erzeugen und drucken | KONZEPT E17 ✅ |
 | Soll | Termin in den Kalender (.ics) | Ideenspeicher |
 | Kann | Trinkwasser und Toiletten in der Nähe anzeigen | Ideenspeicher |
 | Kann | Doppelte Stationen einer Anlage zusammenfassen | Ideenspeicher |

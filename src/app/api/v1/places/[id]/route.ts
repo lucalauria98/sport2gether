@@ -26,6 +26,8 @@ export async function GET(_request: Request, { params }: Ctx) {
     features: featureList(place.features),
     access: accessInfo(place.access_level),
     is_paid: place.is_paid,
+    // Frei gewaehlter Treffpunkt (E20): kein Aushang, keine Ortsseite zum Teilen
+    meetpoint: place.is_meetpoint,
     events,
   })
 }

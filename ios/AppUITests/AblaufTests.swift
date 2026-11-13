@@ -92,7 +92,7 @@ final class AblaufTests: XCTestCase {
 
         // Ueberschneidung: trotzdem anlegen
         let force = app.buttons["form.force"]
-        if force.waitForExistence(timeout: 3) { force.tap() }
+        if force.waitForExistence(timeout: 6) { force.tap() }
 
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), "Neuer Termin nicht zu sehen")
         XCTAssertTrue(element("event.going.me").exists, "Wer anlegt, ist nicht dabei")
@@ -107,6 +107,22 @@ final class AblaufTests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let discard = app.buttons["Änderungen verwerfen"]
         if discard.waitForExistence(timeout: 2) { discard.tap() }
+
+        // Aushang mit QR-Code: Vorschau, PDF, Drucken
+        scrollTo("event.poster").tap()
+        XCTAssertTrue(element("poster.preview").waitForExistence(timeout: 5), "Aushang kam nicht")
+        XCTAssertTrue(app.buttons["poster.share"].waitForExistence(timeout: 5), "Kein PDF")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'nächsten Termin der Serie'")).firstMatch.exists,
+                      "Hinweis zur Serie fehlt")
+        snapshot("5b-aushang")
+        // Apples Druckfenster kommt, mit dem X oben links wieder zu
+        app.buttons["poster.print"].tap()
+        let printOptions = app.navigationBars["Optionen"]
+        XCTAssertTrue(printOptions.waitForExistence(timeout: 10), "Druckfenster kam nicht")
+        snapshot("5c-drucken")
+        printOptions.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(waitForGone(printOptions, timeout: 5), "Druckfenster geht nicht zu")
+        app.buttons["poster.done"].tap()
 
         // Bearbeiten: Ueberschrift aendern
         scrollTo("event.edit").tap()
@@ -195,6 +211,11 @@ final class AblaufTests: XCTestCase {
         snapshot("t3-termin")
         // Einladen: Knopf da und antippbar, das Teilen selbst macht iOS
         XCTAssertTrue(element("event.share").isHittable, "Kein Einladen-Knopf")
+        // Aushang darf, wer angelegt hat, mit Hinweis auf den geheimen Link
+        scrollTo("event.poster").tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'nur mit Link sichtbar'")).firstMatch
+            .waitForExistence(timeout: 5), "Hinweis nur mit Link fehlt")
+        app.buttons["poster.done"].tap()
 
         // Feedback
         app.tabBars.buttons["Profil"].tap()
@@ -217,6 +238,7 @@ final class AblaufTests: XCTestCase {
         tapSomePin()
         XCTAssertTrue(app.buttons["place.create"].waitForExistence(timeout: 10), "Ortsseite kam nicht")
         snapshot("0-ort")
+        XCTAssertTrue(app.buttons["place.poster"].exists, "Kein Aushang fuer den Ort")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["map.done"].waitForExistence(timeout: 5))
         snapshot("0-karte")

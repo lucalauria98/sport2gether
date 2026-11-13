@@ -39,7 +39,8 @@ Link zur Datenschutzerklärung.
 mit größerem Umkreis, Nachricht bei neuen Terminen in den Gegenden. Dazu auf
 Wunsch des Nutzers: Serientermine nach E13 (ohne Erinnerung und ohne Ändern der
 ganzen Serie), Ortssuche beim Anlegen, Termin in den Kalender, Suche in den
-Aktivitäten mit Vorschlag für fehlende.
+Aktivitäten mit Vorschlag für fehlende, Aushang mit QR-Code für Termin und Ort
+(E17).
 
 **Nicht drin, auch wenn der Server es kann:** Orten folgen, Folgen, Kommentare,
 Posteingang in der App, Push, Ort eintragen, Ausstattung korrigieren, Profil mit
@@ -381,6 +382,23 @@ sie ohnehin ans Spielen denken. Daraus folgen drei Anforderungen:
    an, und zwei Knöpfe für Termin anlegen und Platz abonnieren. Die Anmeldung
    kommt erst beim Drücken.
 3. Der Code lässt sich zu jedem Platz in der App erzeugen und drucken.
+
+**Ergänzt am 2026-11-13: Aushang auch für Termine.** Nicht jeder Termin findet
+an einem Platz statt, und wer Leute sucht, hängt den Termin dort aus, wo sie
+sind, etwa am schwarzen Brett im Fitnessstudio. Deshalb erzeugt die App zu
+jedem Termin und zu jedem Platz ein A4-Blatt mit QR-Code als PDF, zum Drucken
+oder Teilen. Der Code zeigt immer auf die Webseite, die ohne Anmeldung etwas
+wert ist (Punkt 2). Sobald die App im App Store ist, öffnen dieselben Adressen
+die App, der gedruckte Code muss sich dafür nicht ändern.
+
+- **Serien:** Ein Aushang hängt wochenlang. Der Code einer laufenden Serie
+  zeigt deshalb auf ihre feste Adresse `/serie/<id>`, die immer zum laufenden
+  oder nächsten Termin führt. Ist die Serie beendet, landet man beim letzten
+  Termin, der sagt, was los ist.
+- **Nur mit Link (E20):** Einen Aushang darf nur machen, wer den Termin angelegt
+  hat, mit dem Hinweis, dass ihn dann jeder öffnen kann, der den Aushang sieht.
+- **Treffpunkte** bekommen keinen eigenen Aushang, nur ihre Termine.
+- Die App erinnert daran, vorher um Erlaubnis zu fragen.
 
 **Hinweis:** Plakate an fremden Zäunen und Laternen sind je nach Kommune
 genehmigungspflichtig.
@@ -814,7 +832,7 @@ und Absage. 20 Prüfungen, alle bestanden.
 | E13 Serientermine | Größtes Einzelstück. Nächster Schritt |
 | E8 Abos und Benachrichtigungen | Datenmodell fehlt noch, E-Mail-Versand auch |
 | E5 Bezahlplätze pflegen | Zählung und Anzeige stehen, aber keine Oberfläche zum Eintragen |
-| E17 QR-Codes erzeugen | Die Zieladressen stehen, der Generator fehlt |
+| E17 QR-Codes auf der Webseite | In der iPhone-App gebaut (Aushang als PDF), auf der Webseite noch nicht |
 | Anmeldung mit Apple und Google | Siehe Abweichungen |
 | Oberfläche für Meldungen | Meldungen landen in der Tabelle, aber es gibt keine Ansicht |
 | Rechtstexte | Impressum, Nutzungsbedingungen, Datenschutzerklärung |
@@ -834,3 +852,4 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-11-12 | E19: Die App beginnt mit der eigenen Gegend und Umkreis statt mit der Karte. 1.1 um Gegenden und Nachrichten erweitert. |
 | 2026-11-12 | 1.1 erweitert: Serientermine (E13, erster Teil), Ortssuche beim Anlegen, Kalender, Aktivitäten suchen und vorschlagen. |
 | 2026-11-12 | E20: Treffpunkt frei wählen, Termine nur mit Einladungslink in der App. Ideen und Feedback aus der App. |
+| 2026-11-13 | E17 ergänzt: Aushang mit QR-Code auch für Termine, Serien mit fester Adresse. |

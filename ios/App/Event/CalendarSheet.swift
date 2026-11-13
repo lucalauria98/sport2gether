@@ -19,7 +19,7 @@ struct CalendarSheet: UIViewControllerRepresentable {
         let structured = EKStructuredLocation(title: event.place.name)
         structured.geoLocation = place
         entry.structuredLocation = structured
-        entry.url = AppConfig.webPage("events/\(event.id)")
+        entry.url = event.shareURL
         entry.notes = event.description
 
         let controller = EKEventEditViewController()

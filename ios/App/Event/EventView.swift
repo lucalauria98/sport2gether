@@ -11,6 +11,7 @@ struct EventView: View {
     @State private var confirmCancel = false
     @State private var confirmEndSeries = false
     @State private var showCalendar = false
+    @State private var poster: Poster?
     @State private var cancelReason = ""
 
     init(eventID: String) {
@@ -79,6 +80,11 @@ struct EventView: View {
                 Section {
                     Button("In Kalender eintragen", systemImage: "calendar.badge.plus") { showCalendar = true }
                         .accessibilityIdentifier("event.calendar")
+                    // Nur mit Link: aushaengen darf nur, wer den Termin angelegt hat
+                    if !event.isLinkOnly || event.canEdit, let made = Poster(event: event) {
+                        Button("Aushang mit QR-Code", systemImage: "qrcode") { poster = made }
+                            .accessibilityIdentifier("event.poster")
+                    }
                 }
             }
 
@@ -161,6 +167,7 @@ struct EventView: View {
         .sheet(isPresented: $showCalendar) {
             CalendarSheet(event: event).ignoresSafeArea()
         }
+        .sheet(item: $poster) { PosterSheet(poster: $0) }
         .alert("Termin absagen?", isPresented: $confirmCancel) {
             TextField("Grund (freiwillig)", text: $cancelReason)
             Button("Absagen", role: .destructive) {

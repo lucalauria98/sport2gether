@@ -126,7 +126,8 @@ export async function upcomingInBBox(
   return query<EventWithPlace>(
     `${WITH_PLACE} where e.visibility = 'public' and e.status = 'active'
        and p.hidden_at is null
-       and e.starts_at > now() - interval '3 hours'
+       -- Nur laufende und kommende, zu vergangenen kann man nicht zusagen
+       and e.starts_at + make_interval(mins => e.duration_min) > now()
        and p.lat between $1 and $2 and p.lon between $3 and $4
      order by e.starts_at limit $5`,
     [south, north, west, east, limit],
@@ -317,6 +318,11 @@ export async function myEvents(
       limit 100`,
     [userId],
   )
+}
+
+/** Adresse zum Teilen. Termine "nur mit Link" haben eine geheime (E6). */
+export function sharePath(ev: Pick<EventRow, 'id' | 'visibility' | 'share_slug'>): string {
+  return ev.visibility === 'link' ? `/e/${ev.share_slug}` : `/events/${ev.id}`
 }
 
 export function eventTitle(ev: Pick<EventRow, 'title' | 'activity'>): string {

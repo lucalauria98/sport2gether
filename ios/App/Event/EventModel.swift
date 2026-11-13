@@ -30,6 +30,8 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let intervalWeeks: Int
         let status: String
         let label: String
+        /// Feste Adresse der Serie, fuehrt immer zum naechsten Termin (Aushang)
+        var sharePath: String? = nil
 
         var isActive: Bool { status == "active" }
         var isPaused: Bool { status == "paused" }
@@ -37,6 +39,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
         enum CodingKeys: String, CodingKey {
             case id, status, label
             case intervalWeeks = "interval_weeks"
+            case sharePath = "share_path"
         }
     }
 
@@ -196,8 +199,7 @@ final class EventModel {
 extension EventDetail {
     /// Adresse zum Teilen, auf der Webseite. Bei "nur mit Link" die geheime.
     var shareURL: URL? {
-        guard let sharePath else { return nil }
-        return AppConfig.webPage(String(sharePath.drop { $0 == "/" }))
+        sharePath.map(AppConfig.webPage(path:))
     }
 
     /// Text beim Einladen, etwa fuer WhatsApp

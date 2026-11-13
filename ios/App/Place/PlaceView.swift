@@ -86,6 +86,7 @@ struct PlaceScreen: View {
 private struct PlaceContent: View {
     let place: PlaceDetail
     let create: () -> Void
+    @State private var poster: Poster?
 
     var body: some View {
         List {
@@ -97,6 +98,10 @@ private struct PlaceContent: View {
                 }
                 if let description = place.description { Text(description) }
                 RouteButton(name: place.name, lat: place.lat, lon: place.lon)
+                if let made = Poster(place: place) {
+                    Button("Aushang mit QR-Code", systemImage: "qrcode") { poster = made }
+                        .accessibilityIdentifier("place.poster")
+                }
             }
 
             Section {
@@ -123,6 +128,7 @@ private struct PlaceContent: View {
                 }
             }
         }
+        .sheet(item: $poster) { PosterSheet(poster: $0) }
     }
 }
 
