@@ -37,6 +37,12 @@ export type SeriesRow = {
   visibility: 'public' | 'link'
   /** ISO-Wochentage (1 Montag bis 7 Sonntag), leer: nur der des ersten Termins */
   weekdays: number[] | null
+  freq: Freq
+  /** Alle N Tage, Wochen, Monate, Jahre. Leer: interval_weeks */
+  every: number | null
+  month_rule: MonthRule | null
+  /** Letzter Tag in Ortszeit, 'YYYY-MM-DD' */
+  until_date: string | null
   resumed_at: Date | null
   created_at: Date
 }
@@ -78,6 +84,9 @@ export function zonedToUtc(p: Parts, tz: string): Date {
   return new Date(t)
 }
 
+export type Freq = 'daily' | 'weekly' | 'monthly' | 'yearly'
+export type MonthRule = 'day' | 'nth' | 'last'
+
 /** ISO-Wochentag (1 Montag bis 7 Sonntag) eines Zeitpunkts in der Zeitzone. */
 export function isoWeekday(date: Date, tz: string): number {
   const p = zoned(date, tz)
@@ -87,75 +96,163 @@ export function isoWeekday(date: Date, tz: string): number {
 
 type Timing = Pick<SeriesRow, 'first_starts_at' | 'interval_weeks' | 'time_zone'> & {
   weekdays?: number[] | null
+  freq?: Freq | null
+  every?: number | null
+  month_rule?: MonthRule | null
+  until_date?: string | null
 }
 
-/** Die Wochentage der Serie, sortiert. Der des ersten Termins ist immer dabei. */
+function freqOf(s: Timing): Freq {
+  return s.freq ?? 'weekly'
+}
+
+function everyOf(s: Timing): number {
+  return s.every ?? s.interval_weeks ?? 1
+}
+
+function daysInMonth(y: number, m: number): number {
+  return new Date(Date.UTC(y, m, 0)).getUTCDate()
+}
+
+/** Die Wochentage einer woechentlichen Serie, sortiert. Der des ersten Termins ist immer dabei. */
 export function seriesDays(s: Timing): number[] {
   const first = isoWeekday(new Date(s.first_starts_at), s.time_zone)
+  if (freqOf(s) !== 'weekly') return [first]
   return [...new Set([first, ...(s.weekdays ?? [])])].sort((a, b) => a - b)
 }
 
 /**
- * Beginn des k-ten Termins einer Serie (k ab 0, 0 ist der erste Termin).
+ * Beginn des k-ten Termins einer Serie (k ab 0, 0 ist der erste Termin),
+ * immer zur gleichen Ortszeit, auch ueber die Zeitumstellung. null, wenn es
+ * den Tag in diesem Monat nicht gibt (31. im April, fuenfter Samstag): dann
+ * faellt dieser Termin aus, wie im Kalender.
  *
- * Die Termine sind alle gewaehlten Wochentage, ab dem ersten Termin, in jeder
- * (bei interval_weeks 2 jeder zweiten) Woche, immer zur gleichen Ortszeit. In
- * der ersten Woche fehlen die Tage vor dem ersten Termin.
+ * - taeglich: alle N Tage
+ * - woechentlich: alle gewaehlten Wochentage in jeder N-ten Woche, in der
+ *   ersten Woche ab dem ersten Termin
+ * - monatlich und jaehrlich: jeden N-ten Monat (Jahr) am gleichen Tag, am
+ *   n-ten oder am letzten Wochentag wie beim ersten Termin
  */
-export function occurrence(s: Timing, k: number): Date {
+export function occurrence(s: Timing, k: number): Date | null {
   const p = zoned(new Date(s.first_starts_at), s.time_zone)
-  const days = seriesDays(s)
-  const n = days.length
-  const first = isoWeekday(new Date(s.first_starts_at), s.time_zone)
-  const j0 = days.indexOf(first)
-  const inFirstWeek = n - j0
-  let week: number
-  let weekday: number
-  if (k < inFirstWeek) {
-    week = 0
-    weekday = days[j0 + k]!
-  } else {
-    const rest = k - inFirstWeek
-    week = 1 + Math.floor(rest / n)
-    weekday = days[rest % n]!
+  const every = everyOf(s)
+  const at = (y: number, m: number, d: number) => {
+    const day = new Date(Date.UTC(y, m - 1, d))
+    return zonedToUtc(
+      { y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate(), h: p.h, mi: p.mi },
+      s.time_zone,
+    )
   }
-  // Vom Montag der ersten Woche aus zaehlen
-  const offset = week * 7 * s.interval_weeks + (weekday - first)
-  const day = new Date(Date.UTC(p.y, p.m - 1, p.d + offset))
-  return zonedToUtc(
-    { y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate(), h: p.h, mi: p.mi },
-    s.time_zone,
-  )
+  const freq = freqOf(s)
+
+  if (freq === 'daily') return at(p.y, p.m, p.d + k * every)
+
+  if (freq === 'weekly') {
+    const days = seriesDays(s)
+    const n = days.length
+    const first = isoWeekday(new Date(s.first_starts_at), s.time_zone)
+    const inFirstWeek = n - days.indexOf(first)
+    let week: number
+    let weekday: number
+    if (k < inFirstWeek) {
+      week = 0
+      weekday = days[days.indexOf(first) + k]!
+    } else {
+      const rest = k - inFirstWeek
+      week = 1 + Math.floor(rest / n)
+      weekday = days[rest % n]!
+    }
+    return at(p.y, p.m, p.d + week * 7 * every + (weekday - first))
+  }
+
+  // Monatlich und jaehrlich
+  const step = every * (freq === 'yearly' ? 12 : 1)
+  const index = p.y * 12 + (p.m - 1) + k * step
+  const y = Math.floor(index / 12)
+  const m = (index % 12) + 1
+  const rule = s.month_rule ?? 'day'
+  if (rule === 'day') return p.d <= daysInMonth(y, m) ? at(y, m, p.d) : null
+
+  const weekday = isoWeekday(new Date(s.first_starts_at), s.time_zone)
+  const firstOfMonth = isoWeekday(new Date(Date.UTC(y, m - 1, 1, 12)), 'UTC')
+  const firstMatch = 1 + ((weekday - firstOfMonth + 7) % 7)
+  if (rule === 'last') {
+    const dim = daysInMonth(y, m)
+    return at(y, m, firstMatch + Math.floor((dim - firstMatch) / 7) * 7)
+  }
+  const nth = Math.ceil(p.d / 7)
+  const d = firstMatch + (nth - 1) * 7
+  return d <= daysInMonth(y, m) ? at(y, m, d) : null
+}
+
+/** Liegt der Zeitpunkt nach dem letzten Tag der Wiederholung? */
+export function afterUntil(s: Timing, date: Date): boolean {
+  if (!s.until_date) return false
+  const p = zoned(date, s.time_zone)
+  const day = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`
+  return day > s.until_date
 }
 
 const WEEKDAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+const ORDINALS = ['ersten', 'zweiten', 'dritten', 'vierten']
 
 function joinGerman(items: string[]): string {
   return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} und ${items.at(-1)}`
 }
 
-/** "Jeden Dienstag", "Jeden zweiten Dienstag", "Jeden Montag und Mittwoch", "Jeden Tag" */
-export function seriesDaysLabel(s: Timing): string {
-  const days = seriesDays(s)
-  const names = joinGerman(days.map((d) => WEEKDAY_NAMES[d - 1]!))
-  if (s.interval_weeks === 2) {
-    if (days.length === 1) return `Jeden zweiten ${names}`
-    return days.length === 7 ? 'Jeden Tag, alle zwei Wochen' : `Alle zwei Wochen ${names}`
+/** Rhythmus ohne Uhrzeit und Ende: "Jeden Dienstag", "Jeden ersten Samstag im Monat", "Alle 3 Tage" */
+function rhythmLabel(s: Timing): string {
+  const p = zoned(new Date(s.first_starts_at), s.time_zone)
+  const every = everyOf(s)
+  const freq = freqOf(s)
+  if (freq === 'daily') return every === 1 ? 'Jeden Tag' : `Alle ${every} Tage`
+
+  if (freq === 'weekly') {
+    const days = seriesDays(s)
+    const names = joinGerman(days.map((d) => WEEKDAY_NAMES[d - 1]!))
+    if (every === 1) return days.length === 7 ? 'Jeden Tag' : `Jeden ${names}`
+    if (every === 2) {
+      if (days.length === 1) return `Jeden zweiten ${names}`
+      return days.length === 7 ? 'Jeden Tag, alle zwei Wochen' : `Alle zwei Wochen ${names}`
+    }
+    return `Alle ${every} Wochen am ${names}`
   }
-  return days.length === 7 ? 'Jeden Tag' : `Jeden ${names}`
+
+  const weekday = WEEKDAY_NAMES[isoWeekday(new Date(s.first_starts_at), s.time_zone) - 1]!
+  const rule = s.month_rule ?? 'day'
+  const ordinal = rule === 'last' ? 'letzten' : ORDINALS[Math.ceil(p.d / 7) - 1] ?? 'fünften'
+  const month = MONTH_NAMES[p.m - 1]!
+  if (freq === 'monthly') {
+    if (rule === 'day') return every === 1 ? `Jeden Monat am ${p.d}.` : `Alle ${every} Monate am ${p.d}.`
+    return every === 1 ? `Jeden ${ordinal} ${weekday} im Monat` : `Alle ${every} Monate am ${ordinal} ${weekday}`
+  }
+  const when = rule === 'day' ? `am ${p.d}. ${month}` : `am ${ordinal} ${weekday} im ${month}`
+  return every === 1 ? `Jedes Jahr ${when}` : `Alle ${every} Jahre ${when}`
 }
 
-/** "Jeden Dienstag um 18:00", "Jeden Montag und Mittwoch um 18:00" */
+function untilLabel(s: Timing): string {
+  if (!s.until_date) return ''
+  const [y, m, d] = s.until_date.split('-').map(Number)
+  return `, bis ${d}. ${MONTH_NAMES[m! - 1]} ${y}`
+}
+
+/** "Jeden Dienstag", "Jeden Montag und Mittwoch", "Jeden ersten Samstag im Monat, bis 31. März 2027" */
+export function seriesDaysLabel(s: Timing): string {
+  return rhythmLabel(s) + untilLabel(s)
+}
+
+/** "Jeden Dienstag um 18:00", "Jeden ersten Samstag im Monat um 10:00" */
 export function seriesLabel(s: Timing): string {
   const time = new Intl.DateTimeFormat('de-DE', {
     timeZone: s.time_zone,
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(s.first_starts_at))
-  return `${seriesDaysLabel(s)} um ${time}`
+  return `${rhythmLabel(s)} um ${time}${untilLabel(s)}`
 }
 
-/** Wie viele Termine im Voraus feststehen: zwei, bei mehr Wochentagen eine Woche. */
+/** Wie viele Termine im Voraus feststehen: zwei, bei mehreren Wochentagen eine Woche. */
 function aheadOf(s: Timing): number {
   return Math.max(AHEAD, seriesDays(s).length)
 }
@@ -181,6 +278,73 @@ export function parseWeekdays(
   return { ok: true, weekdays: days.length === 1 ? null : days }
 }
 
+export type Recurrence = {
+  freq: Freq
+  every: number
+  weekdays: number[] | null
+  month_rule: MonthRule | null
+  until_date: string | null
+}
+
+const MAX_EVERY: Record<Freq, number> = { daily: 30, weekly: 12, monthly: 12, yearly: 5 }
+
+/**
+ * Wiederholung beim Anlegen pruefen, wie im Kalender:
+ * { freq, every, weekdays, month_rule, until }. Der erste Termin muss zur
+ * Regel passen, deshalb kommen Wochentag und Tag im Monat von ihm.
+ */
+export function parseRecurrence(
+  raw: unknown,
+  startsAt: Date,
+  tz = DEFAULT_TZ,
+): { ok: true; recurrence: Recurrence } | { ok: false; error: string } {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const freq = r.freq
+  if (freq !== 'daily' && freq !== 'weekly' && freq !== 'monthly' && freq !== 'yearly') {
+    return { ok: false, error: 'Ungültige Wiederholung.' }
+  }
+  const every = r.every === undefined || r.every === null ? 1 : Number(r.every)
+  if (!Number.isInteger(every) || every < 1 || every > MAX_EVERY[freq]) {
+    return { ok: false, error: `Alle 1 bis ${MAX_EVERY[freq]} geht.` }
+  }
+
+  let weekdays: number[] | null = null
+  if (freq === 'weekly') {
+    const days = parseWeekdays(r.weekdays, startsAt, tz)
+    if (!days.ok) return days
+    weekdays = days.weekdays
+  }
+
+  let monthRule: MonthRule | null = null
+  if (freq === 'monthly' || freq === 'yearly') {
+    const rule = r.month_rule ?? 'day'
+    if (rule !== 'day' && rule !== 'nth' && rule !== 'last') return { ok: false, error: 'Ungültige Wiederholung.' }
+    const p = zoned(startsAt, tz)
+    if (rule === 'nth' && p.d > 28) {
+      return { ok: false, error: 'Einen fünften Wochentag gibt es nicht in jedem Monat. Nimm „am letzten“.' }
+    }
+    if (rule === 'last' && p.d + 7 <= daysInMonth(p.y, p.m)) {
+      return { ok: false, error: 'Der erste Termin ist nicht der letzte dieses Wochentags im Monat.' }
+    }
+    monthRule = rule
+  }
+
+  let until: string | null = null
+  if (r.until !== undefined && r.until !== null && r.until !== '') {
+    if (typeof r.until !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.until)) {
+      return { ok: false, error: 'Ungültiges Ende der Wiederholung.' }
+    }
+    const p = zoned(startsAt, tz)
+    const first = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`
+    const latest = `${p.y + 3}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`
+    if (r.until < first) return { ok: false, error: 'Das Ende muss nach dem ersten Termin liegen.' }
+    if (r.until > latest) return { ok: false, error: 'Höchstens drei Jahre im Voraus.' }
+    until = r.until
+  }
+
+  return { ok: true, recurrence: { freq, every, weekdays, month_rule: monthRule, until_date: until } }
+}
+
 export const DEFAULT_TZ = 'Europe/Berlin'
 
 // ---------------------------------------------------------------------------
@@ -195,20 +359,19 @@ export async function getSeries(id: string): Promise<SeriesRow | null> {
  * Macht aus einem gerade angelegten Termin den ersten einer Serie und
  * erzeugt den naechsten.
  */
-export async function startSeries(
-  eventId: string,
-  intervalWeeks: 1 | 2,
-  weekdays: number[] | null = null,
-): Promise<string> {
+export async function startSeries(eventId: string, rec: Recurrence): Promise<string> {
+  // interval_weeks bleibt fuer aeltere Leser, gilt nur woechentlich bis 2
+  const intervalWeeks = rec.freq === 'weekly' && rec.every <= 2 ? rec.every : 1
   const row = await queryOne<{ id: string }>(
     `insert into series (place_id, creator_id, activity, title, description, first_starts_at,
                          interval_weeks, duration_min, max_participants, min_participants, visibility,
-                         weekdays)
+                         weekdays, freq, every, month_rule, until_date)
      select place_id, creator_id, activity, title, description, starts_at,
-            $2, duration_min, max_participants, min_participants, visibility, $3::integer[]
+            $2, duration_min, max_participants, min_participants, visibility, $3::integer[],
+            $4, $5, $6, $7
        from event where id = $1
      returning id`,
-    [eventId, intervalWeeks, weekdays],
+    [eventId, intervalWeeks, rec.weekdays, rec.freq, rec.every, rec.month_rule, rec.until_date],
   )
   await exec('update event set series_id = $2, series_index = 0 where id = $1', [eventId, row!.id])
   await ensureUpcoming(row!.id)
@@ -229,19 +392,17 @@ export async function ensureUpcoming(seriesId: string, now: Date = new Date()): 
     return 0
   }
 
-  const periodMs = 7 * 86_400_000 * s.interval_weeks
   const days = seriesDays(s)
   const n = days.length
-  const inFirstWeek = n - days.indexOf(isoWeekday(new Date(s.first_starts_at), s.time_zone))
   const want = aheadOf(s)
-  // Ab ungefaehr jetzt suchen, nicht ab dem ersten Termin vor Jahren:
-  // eine Woche (Periode) vor jetzt, deren erster Termin hat diesen Index
-  const periods = Math.floor((now.getTime() - new Date(s.first_starts_at).getTime()) / periodMs) - 1
-  let k = periods <= 0 ? 0 : inFirstWeek + (periods - 1) * n
+  let k = firstIndexNear(s, now)
   let ahead = 0
   let created = 0
-  for (let guard = 0; ahead < want && guard < want + 3 * n + 4; guard++, k++) {
+  for (let guard = 0; ahead < want && guard < want + 3 * n + 12; guard++, k++) {
     const startsAt = occurrence(s, k)
+    // Den Tag gibt es in diesem Monat nicht: weiter zum naechsten
+    if (startsAt === null) continue
+    if (afterUntil(s, startsAt)) break
     if (startsAt.getTime() <= now.getTime()) continue
     ahead++
     const row = await queryOne<{ id: string }>(
@@ -274,6 +435,28 @@ export async function ensureUpcoming(seriesId: string, now: Date = new Date()): 
     }
   }
   return created
+}
+
+/**
+ * Index, ab dem die Suche nach kommenden Terminen beginnt: etwas vor jetzt,
+ * nicht beim ersten Termin vor Jahren. Lieber zu frueh als zu spaet.
+ */
+function firstIndexNear(s: SeriesRow, now: Date): number {
+  const elapsed = now.getTime() - new Date(s.first_starts_at).getTime()
+  const dayMs = 86_400_000
+  const every = everyOf(s)
+  const freq = freqOf(s)
+  if (freq === 'daily') return Math.max(0, Math.floor(elapsed / (every * dayMs)) - 1)
+  if (freq === 'weekly') {
+    const days = seriesDays(s)
+    const n = days.length
+    const inFirstWeek = n - days.indexOf(isoWeekday(new Date(s.first_starts_at), s.time_zone))
+    const periods = Math.floor(elapsed / (7 * every * dayMs)) - 1
+    return periods <= 0 ? 0 : inFirstWeek + (periods - 1) * n
+  }
+  // Ein Monat hat hoechstens 31 Tage, so wird der Index nie zu gross
+  const months = every * (freq === 'yearly' ? 12 : 1)
+  return Math.max(0, Math.floor(elapsed / (months * 31 * dayMs)) - 1)
 }
 
 /** Zwei zuletzt vergangene Termine (seit dem Neustart) ohne andere Zusagen? */
@@ -410,6 +593,10 @@ export async function seriesInfo(seriesId: string | null) {
     label: seriesLabel(s),
     days_label: seriesDaysLabel(s),
     weekdays: seriesDays(s),
+    freq: freqOf(s),
+    every: everyOf(s),
+    month_rule: s.month_rule,
+    until: s.until_date,
     share_path: seriesPath(s.id),
   }
 }

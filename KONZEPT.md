@@ -43,8 +43,8 @@ Aktivitäten mit Vorschlag für fehlende, Aushang mit QR-Code für Termin und Or
 (E17).
 
 **Drin seit dem 2026-11-13 (E21):** Gruppenchat an jedem Termin und jeder
-Serie, Folgen von Personen mit „Freunde“ bei Gegenseitigkeit. Serien an
-mehreren Wochentagen (E13).
+Serie, Folgen von Personen mit „Freunde“ bei Gegenseitigkeit. Wiederholen
+wie im Kalender (E13).
 
 **Nicht drin, auch wenn der Server es kann:** Orten folgen,
 Posteingang in der App, Push, Ort eintragen, Ausstattung korrigieren, Profil mit
@@ -300,10 +300,14 @@ sichtbar.
 Der feste Dienstag um neunzehn Uhr am Stammplatz wird automatisch erzeugt.
 
 - Eine **Serie** ist ein eigenes Objekt mit Ort, Aktivität, Wochentag, Uhrzeit,
-  Dauer, Teilnehmerzahl und Beschreibung. **Ergänzt am 2026-11-13:** Eine Serie
-  kann an mehreren Wochentagen stattfinden („Jeden Montag und Dienstag um
-  18:00“), dann stehen die Termine einer Woche im Voraus fest. Es bleibt eine
-  Serie mit einem Gruppenchat (E21). Der Tag des ersten Termins ist immer dabei.
+  Dauer, Teilnehmerzahl und Beschreibung. **Ergänzt am 2026-11-13:** Wiederholen
+  geht wie im Apple-Kalender: täglich, wöchentlich, monatlich, jährlich, alle N
+  Einheiten, wöchentlich an mehreren Wochentagen („Jeden Montag und Dienstag“),
+  monatlich am gleichen Tag oder am n-ten oder letzten Wochentag („Jeden
+  ersten Samstag im Monat“), optional mit Ende. Bei mehreren Wochentagen stehen
+  die Termine einer Woche im Voraus fest. Es bleibt eine Serie mit einem
+  Gruppenchat (E21). Der erste Termin passt immer zur Regel, Wochentag und Tag
+  im Monat kommen von ihm.
 - Die Serie erzeugt **immer nur die nächsten zwei Termine im Voraus**, nicht
   hundert. Jeder erzeugte Termin ist ein normales Event mit eigener Zusagenliste,
   eigener Warteliste und eigenem Kommentarstrang. E11 und E12 gelten unverändert.
@@ -901,6 +905,6 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-11-12 | 1.1 erweitert: Serientermine (E13, erster Teil), Ortssuche beim Anlegen, Kalender, Aktivitäten suchen und vorschlagen. |
 | 2026-11-12 | E20: Treffpunkt frei wählen, Termine nur mit Einladungslink in der App. Ideen und Feedback aus der App. |
 | 2026-11-13 | E17 ergänzt: Aushang mit QR-Code auch für Termine, Serien mit fester Adresse. |
-| 2026-11-13 | E13 ergänzt: Serien an mehreren Wochentagen. |
+| 2026-11-13 | E13 ergänzt: Wiederholen wie im Kalender, auch an mehreren Wochentagen, monatlich, mit Ende. |
 | 2026-11-13 | E19 geändert: je Gegend alle oder nur bestimmte Sportarten, keine Lieblingssportarten mit größerem Umkreis mehr. |
 | 2026-11-13 | E21: Der Termin ist die Gruppe. Gruppenchat für die Gruppe, bei Serien über alle Wochen. Folgen in der App, gegenseitig heißt Freunde. Weiter keine Direktnachrichten. |

@@ -30,10 +30,8 @@ struct EventDraft: Encodable, Equatable {
     var maxParticipants: Int?
     var minParticipants: Int?
     var force: Bool?
-    /// Nur beim Anlegen: "weekly" oder "biweekly" (E13)
-    var repeats: String?
-    /// Nur beim Anlegen mit Wiederholung: ISO-Wochentage, 1 Montag bis 7 Sonntag
-    var repeatDays: [Int]?
+    /// Nur beim Anlegen: Wiederholung wie im Kalender (E13)
+    var recurrence: RecurrencePayload?
     /// Nur beim Anlegen, statt placeID
     var meetpoint: Meetpoint?
     /// Nur beim Anlegen: "link" heisst nur mit Einladungslink
@@ -42,8 +40,7 @@ struct EventDraft: Encodable, Equatable {
     enum CodingKeys: String, CodingKey {
         case placeID = "place_id"
         case activity, title, description, force
-        case repeats = "repeat"
-        case repeatDays = "repeat_days"
+        case recurrence
         case meetpoint, visibility
         case startsAt = "starts_at"
         case durationMin = "duration_min"
@@ -62,8 +59,7 @@ struct EventDraft: Encodable, Equatable {
         try c.encode(maxParticipants, forKey: .maxParticipants)
         try c.encode(minParticipants, forKey: .minParticipants)
         try c.encodeIfPresent(force, forKey: .force)
-        try c.encodeIfPresent(repeats, forKey: .repeats)
-        try c.encodeIfPresent(repeatDays, forKey: .repeatDays)
+        try c.encodeIfPresent(recurrence, forKey: .recurrence)
         try c.encodeIfPresent(meetpoint, forKey: .meetpoint)
         try c.encodeIfPresent(visibility, forKey: .visibility)
     }
@@ -94,10 +90,19 @@ final class EventFormModel {
     var maxParticipants = 10
     var limitMin = false
     var minParticipants = 4
-    var repetition = Repetition.never
+    /// Wiederholen wie im Kalender: Nie, Taeglich, ... Eigene (E13)
+    var preset = RepeatPreset.never
+    /// Unter "Eigene": Haeufigkeit und alle wie viele
+    var customFreq = Frequency.weekly
+    var every = 1
+    /// Unter "Eigene", monatlich oder jaehrlich
+    var monthRule = MonthRule.day
     /// Weitere Wochentage der Serie, etwa Montag zum Dienstag dazu. Der Tag
     /// des ersten Termins ist immer dabei und steht hier nicht drin.
     var extraDays: Set<Int> = []
+    /// "Wiederholung beenden" am Tag until
+    var endsRepeat = false
+    var until: Date
     /// Nur mit Einladungslink: nicht auf der Karte und in keiner Liste (E6)
     var linkOnly = false
 
@@ -112,24 +117,58 @@ final class EventFormModel {
         if extraDays.contains(day) { extraDays.remove(day) } else { extraDays.insert(day) }
     }
 
-    /// Vorschau wie auf der Terminseite: "Jeden Montag und Dienstag um 18:00"
-    var repetitionSummary: String? {
-        guard repetition != .never else { return nil }
-        let time = startsAt.formatted(date: .omitted, time: .shortened)
-        return "\(Weekday.label(days: repeatDays, everySecondWeek: repetition == .biweekly)) um \(time)"
+    var isRepeating: Bool { preset != .never }
+
+    /// Haeufigkeit, die gilt: aus der Auswahl oder unter "Eigene"
+    var frequency: Frequency? {
+        switch preset {
+        case .never: nil
+        case .daily: .daily
+        case .weekly, .biweekly: .weekly
+        case .monthly: .monthly
+        case .yearly: .yearly
+        case .custom: customFreq
+        }
     }
 
-    /// Wie oft der Termin stattfindet (KONZEPT.md E13).
-    enum Repetition: String, CaseIterable, Identifiable {
-        case never, weekly, biweekly
-        var id: Self { self }
-        var label: String {
-            switch self {
-            case .never: "Nur einmal"
-            case .weekly: "Jede Woche"
-            case .biweekly: "Alle zwei Wochen"
-            }
+    var everyValue: Int {
+        switch preset {
+        case .biweekly: 2
+        case .custom: min(max(every, 1), customFreq.maxEvery)
+        default: 1
         }
+    }
+
+    var showsWeekdays: Bool { frequency == .weekly }
+    var showsMonthRule: Bool { preset == .custom && (customFreq == .monthly || customFreq == .yearly) }
+
+    /// Welche Monatsregeln zum ersten Termin passen
+    var monthRuleOptions: [MonthRule] { RecurrenceText.monthRules(for: startsAt) }
+
+    /// Die Monatsregel, die gilt. Passt die gewaehlte nicht mehr zum Datum, der Tag.
+    var effectiveMonthRule: MonthRule {
+        showsMonthRule && monthRuleOptions.contains(monthRule) ? monthRule : .day
+    }
+
+    /// Was an den Server geht
+    var recurrence: RecurrencePayload? {
+        guard let frequency else { return nil }
+        return RecurrencePayload(
+            freq: frequency.rawValue,
+            every: everyValue,
+            weekdays: frequency == .weekly ? repeatDays : nil,
+            monthRule: frequency == .monthly || frequency == .yearly ? effectiveMonthRule.rawValue : nil,
+            until: endsRepeat ? RecurrenceText.dayString(until) : nil
+        )
+    }
+
+    /// Vorschau wie auf der Terminseite: "Jeden Montag und Dienstag um 18:00"
+    var repetitionSummary: String? {
+        guard let frequency else { return nil }
+        let time = startsAt.formatted(date: .omitted, time: .shortened)
+        let rhythm = RecurrenceText.rhythm(freq: frequency, every: everyValue, days: repeatDays,
+                                           monthRule: effectiveMonthRule, start: startsAt)
+        return "\(rhythm) um \(time)\(RecurrenceText.until(endsRepeat ? until : nil))"
     }
 
     var suggested: [Activity] = []
@@ -145,6 +184,8 @@ final class EventFormModel {
         self.mode = mode
         self.client = client
         startsAt = Self.defaultStart(now: now)
+        // Vorschlag fuers Ende: drei Monate nach dem ersten Termin
+        until = Calendar.current.date(byAdding: .month, value: 3, to: Self.defaultStart(now: now)) ?? now
         if case .edit(let event) = mode { fill(from: event) }
     }
 
@@ -283,8 +324,7 @@ final class EventFormModel {
             maxParticipants: limitMax ? maxParticipants : nil,
             minParticipants: limitMin ? minParticipants : nil,
             force: isEditing ? nil : force,
-            repeats: isEditing || repetition == .never ? nil : repetition.rawValue,
-            repeatDays: isEditing || repetition == .never ? nil : repeatDays,
+            recurrence: isEditing ? nil : recurrence,
             meetpoint: isEditing ? nil : meetpoint,
             visibility: isEditing ? nil : (linkOnly ? "link" : "public")
         )
@@ -331,29 +371,5 @@ final class EventFormModel {
             limitMin = true
             minParticipants = min
         }
-    }
-}
-
-/// Wochentage wie auf dem Server: ISO, 1 Montag bis 7 Sonntag.
-enum Weekday {
-    static let names = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-    static let short = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-
-    static func iso(of date: Date, calendar: Calendar = .current) -> Int {
-        // Calendar: 1 Sonntag bis 7 Samstag
-        let day = calendar.component(.weekday, from: date)
-        return day == 1 ? 7 : day - 1
-    }
-
-    /// "Jeden Dienstag", "Jeden Montag und Mittwoch", "Alle zwei Wochen Montag und Mittwoch"
-    static func label(days: [Int], everySecondWeek: Bool) -> String {
-        let list = days.map { names[$0 - 1] }
-        let joined = list.count <= 1 ? (list.first ?? "")
-            : list.dropLast().joined(separator: ", ") + " und " + list.last!
-        if everySecondWeek {
-            if days.count == 1 { return "Jeden zweiten \(joined)" }
-            return days.count == 7 ? "Jeden Tag, alle zwei Wochen" : "Alle zwei Wochen \(joined)"
-        }
-        return days.count == 7 ? "Jeden Tag" : "Jeden \(joined)"
     }
 }

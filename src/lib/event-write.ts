@@ -16,7 +16,7 @@ import { checkLimit } from './limits'
 import { notify } from './notify'
 import { getPlace } from './places'
 import { formatFull } from './format'
-import { parseWeekdays, startSeries } from './series'
+import { parseRecurrence, startSeries, type Recurrence } from './series'
 
 /**
  * Termine anlegen und aendern. Webformular und App (/api/v1) laufen beide
@@ -148,10 +148,11 @@ export async function createEvent(
   placeId: string,
   raw: Record<string, unknown>,
   force: boolean,
-  /** 0 einmalig, 1 jede Woche, 2 jede zweite Woche (E13) */
-  repeatWeeks: 0 | 1 | 2 = 0,
-  /** Bei Wiederholung: ISO-Wochentage, etwa [1, 2] fuer Montag und Dienstag */
-  repeatDays: unknown = null,
+  /**
+   * Wiederholung (E13) wie im Kalender, ungeprueft:
+   * { freq: 'weekly', every: 1, weekdays: [1, 2], month_rule, until }. null: einmalig.
+   */
+  recurrenceRaw: unknown = null,
 ): Promise<CreateResult> {
   const place = z.uuid().safeParse(placeId).success ? await getPlace(placeId) : null
   if (!place) return { ok: false, error: 'Diesen Ort gibt es nicht mehr.', field: 'place_id' }
@@ -160,11 +161,11 @@ export async function createEvent(
   if (!parsed.ok) return parsed
   const d = parsed.data
 
-  let weekdays: number[] | null = null
-  if (repeatWeeks > 0) {
-    const days = parseWeekdays(repeatDays, d.starts_at)
-    if (!days.ok) return { ok: false, error: days.error, field: 'repeat_days' }
-    weekdays = days.weekdays
+  let recurrence: Recurrence | null = null
+  if (recurrenceRaw !== null && recurrenceRaw !== undefined) {
+    const parsedRec = parseRecurrence(recurrenceRaw, d.starts_at)
+    if (!parsedRec.ok) return { ok: false, error: parsedRec.error, field: 'recurrence' }
+    recurrence = parsedRec.recurrence
   }
 
   if (!force) {
@@ -198,7 +199,7 @@ export async function createEvent(
 
   await joinEvent(row!.id, user.id, null)
   // Serie: dieser Termin ist der erste, der naechste entsteht gleich mit
-  if (repeatWeeks > 0) await startSeries(row!.id, repeatWeeks as 1 | 2, weekdays)
+  if (recurrence) await startSeries(row!.id, recurrence)
   // Abonnenten des Orts und des Umkreises sowie alle, die dem Ersteller
   // folgen, erfahren davon. Nur bei oeffentlichen Terminen.
   await fanOutNewEvent(row!.id)

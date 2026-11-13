@@ -27,44 +27,89 @@ struct TerminAnlegenTests {
         #expect(json["max_participants"] is NSNull)
         #expect(json["title"] is NSNull)
         #expect(json["force"] as? Bool == false)
-        #expect(json["repeat"] == nil, "Ohne Wiederholung kein Feld")
+        #expect(json["recurrence"] == nil, "Ohne Wiederholung kein Feld")
     }
 
-    @Test func wiederholungGehtMit() throws {
+    /// Dienstag, 17.11.2026, 18:00 in Berlin
+    static let tuesday = ISO8601DateFormatter().date(from: "2026-11-17T17:00:00Z")!
+
+    static func recurrence(_ model: EventFormModel) throws -> [String: Any]? {
+        let json = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
+        return json["recurrence"] as? [String: Any]
+    }
+
+    @Test func alle2WochenWieImKalender() throws {
         let model = EventFormModel(mode: .create(placeID: "p1", placeName: "Bolz"))
         model.activityChoice = "Fußball"
-        model.repetition = .biweekly
-        let json = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
-        #expect(json["repeat"] as? String == "biweekly")
+        model.startsAt = Self.tuesday
+        model.preset = .biweekly
+        let rec = try #require(try Self.recurrence(model))
+        #expect(rec["freq"] as? String == "weekly")
+        #expect(rec["every"] as? Int == 2)
+        #expect(rec["weekdays"] as? [Int] == [2])
+        #expect(rec["until"] == nil)
+        #expect(model.repetitionSummary?.hasPrefix("Jeden zweiten Dienstag um ") == true)
     }
 
     /// Mehrere Wochentage: der Tag des ersten Termins ist immer dabei
     @Test func wiederholungAnMehrerenTagen() throws {
         let model = EventFormModel(mode: .create(placeID: "p1", placeName: "Bolz"))
         model.activityChoice = "Fußball"
-        // Dienstag, 17.11.2026, 18:00 in Berlin
-        model.startsAt = try #require(ISO8601DateFormatter().date(from: "2026-11-17T17:00:00Z"))
+        model.startsAt = Self.tuesday
         #expect(model.startWeekday == 2)
-        model.repetition = .weekly
+        model.preset = .weekly
         model.toggleDay(1)
         model.toggleDay(2) // fest, laesst sich nicht abwaehlen
         #expect(model.repeatDays == [1, 2])
         #expect(model.repetitionSummary?.hasPrefix("Jeden Montag und Dienstag um ") == true)
+        #expect(try Self.recurrence(model)?["weekdays"] as? [Int] == [1, 2])
 
-        let json = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
-        #expect(json["repeat_days"] as? [Int] == [1, 2])
-
-        model.repetition = .never
-        let once = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(model.draft())) as! [String: Any]
-        #expect(once["repeat_days"] == nil, "Ohne Wiederholung keine Tage")
+        model.preset = .never
+        #expect(try Self.recurrence(model) == nil, "Ohne Wiederholung kein Feld")
     }
 
-    @Test func beschriftungDerTage() {
-        #expect(Weekday.label(days: [2], everySecondWeek: false) == "Jeden Dienstag")
-        #expect(Weekday.label(days: [2], everySecondWeek: true) == "Jeden zweiten Dienstag")
-        #expect(Weekday.label(days: [1, 3, 5], everySecondWeek: false) == "Jeden Montag, Mittwoch und Freitag")
-        #expect(Weekday.label(days: [1, 3], everySecondWeek: true) == "Alle zwei Wochen Montag und Mittwoch")
-        #expect(Weekday.label(days: Array(1...7), everySecondWeek: false) == "Jeden Tag")
+    /// Eigene: alle 2 Monate am dritten Dienstag, mit Ende
+    @Test func eigeneWiederholungMitEnde() throws {
+        let model = EventFormModel(mode: .create(placeID: "p1", placeName: "Bolz"))
+        model.activityChoice = "Fußball"
+        model.startsAt = Self.tuesday // 17.11. ist der dritte Dienstag
+        model.preset = .custom
+        model.customFreq = .monthly
+        model.every = 2
+        #expect(model.monthRuleOptions == [.day, .nth])
+        model.monthRule = .nth
+        model.endsRepeat = true
+        model.until = ISO8601DateFormatter().date(from: "2027-03-31T10:00:00Z")!
+        let rec = try #require(try Self.recurrence(model))
+        #expect(rec["freq"] as? String == "monthly")
+        #expect(rec["every"] as? Int == 2)
+        #expect(rec["month_rule"] as? String == "nth")
+        #expect(rec["until"] as? String == "2027-03-31")
+        #expect(rec["weekdays"] == nil)
+        #expect(model.repetitionSummary?.hasPrefix("Alle 2 Monate am dritten Dienstag um ") == true)
+        #expect(model.repetitionSummary?.hasSuffix(", bis 31. März 2027") == true)
+
+        // Zu grosser Abstand wird begrenzt, unpassende Monatsregel faellt auf den Tag zurueck
+        model.customFreq = .yearly
+        model.every = 9
+        #expect(model.everyValue == 5)
+        model.monthRule = .last
+        #expect(model.effectiveMonthRule == .day)
+    }
+
+    @Test func beschriftungWieAufDemServer() {
+        let start = ISO8601DateFormatter().date(from: "2026-11-07T09:00:00Z")! // Samstag, 7.11.
+        #expect(Weekday.label(days: [2], every: 1) == "Jeden Dienstag")
+        #expect(Weekday.label(days: [2], every: 2) == "Jeden zweiten Dienstag")
+        #expect(Weekday.label(days: [1, 3, 5], every: 1) == "Jeden Montag, Mittwoch und Freitag")
+        #expect(Weekday.label(days: [1, 3], every: 2) == "Alle zwei Wochen Montag und Mittwoch")
+        #expect(Weekday.label(days: [2], every: 3) == "Alle 3 Wochen am Dienstag")
+        #expect(Weekday.label(days: Array(1...7), every: 1) == "Jeden Tag")
+        #expect(RecurrenceText.rhythm(freq: .daily, every: 3, days: [], monthRule: .day, start: start) == "Alle 3 Tage")
+        #expect(RecurrenceText.rhythm(freq: .monthly, every: 1, days: [], monthRule: .nth, start: start) == "Jeden ersten Samstag im Monat")
+        #expect(RecurrenceText.rhythm(freq: .monthly, every: 1, days: [], monthRule: .day, start: start) == "Jeden Monat am 7.")
+        #expect(RecurrenceText.rhythm(freq: .yearly, every: 1, days: [], monthRule: .day, start: start) == "Jedes Jahr am 7. November")
+        #expect(RecurrenceText.monthRuleLabel(.nth, start: start) == "Am ersten Samstag")
     }
 
     @Test func aktivitaetenSuche() {

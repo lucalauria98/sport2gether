@@ -33,12 +33,15 @@ export async function POST(request: Request) {
   // "Nur mit Link" (E6): nicht auf der Karte und in keiner Liste, gedacht
   // etwa fuer Treffen bei jemandem zu Hause
   const raw = { ...body, visibility: body.visibility === 'link' ? 'link' : 'public' }
-  // Wiederholung (E13): weekly, biweekly oder nichts
+  // Wiederholung (E13) wie im Kalender: recurrence. Aeltere Form: repeat
+  // "weekly" oder "biweekly", dazu repeat_days
   const repeat = body.repeat ?? null
   if (repeat !== null && repeat !== 'weekly' && repeat !== 'biweekly') {
     return apiError('Ungültige Wiederholung.', 400, 'repeat')
   }
-  const repeatWeeks = repeat === 'weekly' ? 1 : repeat === 'biweekly' ? 2 : 0
+  const recurrence =
+    body.recurrence ??
+    (repeat ? { freq: 'weekly', every: repeat === 'weekly' ? 1 : 2, weekdays: body.repeat_days ?? null } : null)
   // Statt eines Platzes ein frei gewaehlter Treffpunkt (E20)
   let placeId = String(body.place_id ?? '')
   let meetpointId: string | null = null
@@ -49,8 +52,7 @@ export async function POST(request: Request) {
   }
   // An einem neuen Treffpunkt kann es keine Ueberschneidung geben
   const force = body.force === true || meetpointId !== null
-  // Mehrere Wochentage, etwa Montag und Dienstag: [1, 2]
-  const result = await createEvent(user, placeId, raw, force, repeatWeeks, body.repeat_days ?? null)
+  const result = await createEvent(user, placeId, raw, force, recurrence)
   if (!result.ok && meetpointId) await deleteUnusedMeetpoint(meetpointId)
 
   if (!result.ok) {

@@ -7,11 +7,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
-- **Serien an mehreren Wochentagen (E13)**: Unter „Wiederholen“ stehen jetzt
-  Mo bis So zum Antippen, etwa „Jeden Montag und Dienstag um 18:00“ oder
-  „Alle zwei Wochen Montag und Mittwoch“. Der Tag des ersten Termins ist immer
-  dabei, die Vorschau zeigt, was herauskommt. Es stehen die Termine einer Woche
-  im Voraus fest. Alle Tage gehören zu einer Serie mit einem Gruppenchat.
+- **Wiederholen wie im Apple-Kalender (E13)**: Unter „Wiederholen“ stehen Nie,
+  Täglich, Wöchentlich, Alle 2 Wochen, Monatlich, Jährlich und Eigene. Unter
+  „Eigene“ wählt man die Häufigkeit und „Alle 3 Wochen“ oder „Alle 2 Monate“,
+  monatlich auch „Am ersten Samstag“ oder „Am letzten Samstag“. Wöchentlich
+  lassen sich mehrere Tage antippen, etwa „Jeden Montag und Dienstag um 18:00“;
+  der Tag des ersten Termins ist immer dabei. „Wiederholung beenden“ setzt ein
+  Enddatum. Die Vorschau zeigt den Satz, der später auf der Terminseite und
+  dem Aushang steht. Alle Termine gehören zu einer Serie mit einem
+  Gruppenchat.
 - **Gruppenchat an jedem Termin (E21)**: Wer zusagt oder auf der Warteliste
   steht, und wer den Termin angelegt hat, schreibt im Gruppenchat mit. Bei einer
   Serie gibt es einen Chat für alle Wochen, die feste Gruppe entsteht so von
@@ -57,8 +61,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - **Ideen und Feedback**: Im Profil gibt es „Ideen und Feedback“, auch ohne
   Anmeldung. Alles wird gesammelt; `npm run feedback` zeigt die offenen
   Einträge als Liste zum Auswerten, mit `-- --erledigt` werden sie abgehakt.
-- **Regelmäßige Termine (E13)**: Beim Anlegen in der App lässt sich „Jede
-  Woche“ oder „Alle zwei Wochen“ wählen. Es stehen immer die nächsten zwei
+- **Regelmäßige Termine (E13)**: Beim Anlegen in der App lässt sich eine
+  Wiederholung wählen (siehe „Wiederholen wie im Apple-Kalender“). Es stehen immer die nächsten zwei
   Termine fest, jeder mit eigenen Zusagen und Warteliste, auch über die
   Zeitumstellung zur gleichen Uhrzeit. Auf der Terminseite steht etwa „Jeden
   Dienstag um 18:00“. Wer die Serie angelegt hat, kann einen einzelnen Termin

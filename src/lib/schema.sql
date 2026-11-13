@@ -309,6 +309,16 @@ create table if not exists series (
 -- Mehrere Wochentage (ISO 1 = Montag bis 7 = Sonntag), etwa Montag und
 -- Dienstag. Leer heisst: nur der Wochentag des ersten Termins.
 alter table series add column if not exists weekdays integer[];
+-- Wiederholen wie im Kalender (E13, ergaenzt 2026-11-13): taeglich,
+-- woechentlich, monatlich, jaehrlich, alle N Einheiten, optional mit Ende.
+-- every leer heisst: interval_weeks (aeltere Serien, nur woechentlich).
+alter table series add column if not exists freq text not null default 'weekly';
+alter table series add column if not exists every integer;
+-- Monatlich und jaehrlich: 'day' am gleichen Tag, 'nth' am n-ten Wochentag
+-- (erster Samstag), 'last' am letzten Wochentag des Monats.
+alter table series add column if not exists month_rule text;
+-- Letzter Tag der Wiederholung in Ortszeit, 'YYYY-MM-DD', leer ohne Ende
+alter table series add column if not exists until_date text;
 
 create index if not exists series_status_idx on series(status);
 -- Serien "nur mit Link" erzeugen auch nur solche Termine

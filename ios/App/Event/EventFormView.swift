@@ -61,26 +61,14 @@ struct EventFormView: View {
                     }
                     .accessibilityIdentifier("form.duration")
                     if !model.isEditing {
-                        Picker("Wiederholen", selection: $model.repetition.animation()) {
-                            ForEach(EventFormModel.Repetition.allCases) { Text($0.label).tag($0) }
-                        }
-                        .accessibilityIdentifier("form.repeat")
-                        if let summary = model.repetitionSummary {
-                            VStack(alignment: .leading, spacing: 8) {
-                                WeekdayChips(model: model)
-                                Text(summary)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("form.repeatSummary")
-                            }
-                            .padding(.vertical, 4)
-                        }
+                        repeatRows
                     }
                 } footer: {
                     fieldFooter(
-                        model.error(for: "starts_at", "duration_min", "repeat", "repeat_days"),
-                        hint: model.repetition == .never ? nil
-                            : "Der Tag des ersten Termins ist immer dabei. Es stehen immer die nächsten Termine fest, bei mehreren Tagen eine Woche, jeder mit eigenen Zusagen. Ein Gruppenchat für alle. Sagt zweimal hintereinander niemand zu, pausiert die Serie."
+                        model.error(for: "starts_at", "duration_min", "repeat", "recurrence"),
+                        hint: model.isRepeating
+                            ? "Es stehen immer die nächsten Termine fest, jeder mit eigenen Zusagen, und es gibt einen Gruppenchat für alle. Sagt zweimal hintereinander niemand zu, pausiert die Serie."
+                            : nil
                     )
                 }
                 .id("time")
@@ -176,6 +164,55 @@ struct EventFormView: View {
         .interactiveDismissDisabled(model.busy)
     }
 
+    /// Wiederholen wie im Apple-Kalender (E13): Auswahl, unter "Eigene"
+    /// Haeufigkeit und Abstand, Wochentage, Monatsregel, Ende.
+    @ViewBuilder
+    private var repeatRows: some View {
+        Picker("Wiederholen", selection: $model.preset.animation()) {
+            ForEach(RepeatPreset.allCases) { Text($0.label).tag($0) }
+        }
+        .accessibilityIdentifier("form.repeat")
+
+        if model.preset == .custom {
+            Picker("Häufigkeit", selection: $model.customFreq.animation()) {
+                ForEach(Frequency.allCases) { Text($0.label).tag($0) }
+            }
+            .accessibilityIdentifier("form.freq")
+            Stepper("Alle \(model.everyValue) \(model.customFreq.unit(model.everyValue))",
+                    value: $model.every, in: 1...model.customFreq.maxEvery)
+                .accessibilityIdentifier("form.every")
+        }
+
+        if model.showsWeekdays {
+            WeekdayChips(model: model)
+                .padding(.vertical, 4)
+        }
+
+        if model.showsMonthRule {
+            Picker("Wann im Monat", selection: $model.monthRule) {
+                ForEach(model.monthRuleOptions, id: \.self) {
+                    Text(RecurrenceText.monthRuleLabel($0, start: model.startsAt)).tag($0)
+                }
+            }
+            .accessibilityIdentifier("form.monthRule")
+        }
+
+        if model.isRepeating {
+            Toggle("Wiederholung beenden", isOn: $model.endsRepeat.animation())
+                .accessibilityIdentifier("form.ends")
+            if model.endsRepeat {
+                DatePicker("Am", selection: $model.until, in: model.startsAt..., displayedComponents: .date)
+                    .accessibilityIdentifier("form.until")
+            }
+            if let summary = model.repetitionSummary {
+                Text(summary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("form.repeatSummary")
+            }
+        }
+    }
+
     /// Konfliktanzeige statt Sperre (KONZEPT.md E14): anschliessen oder trotzdem anlegen.
     private var conflictSection: some View {
         Section {
@@ -210,7 +247,7 @@ struct EventFormView: View {
     static func section(for field: String?) -> String {
         switch field {
         case "activity": "activity"
-        case "starts_at", "duration_min", "repeat", "repeat_days": "time"
+        case "starts_at", "duration_min", "repeat", "recurrence": "time"
         case "max_participants", "min_participants": "people"
         case "title", "description": "text"
         default: "top"

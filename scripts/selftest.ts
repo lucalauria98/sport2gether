@@ -784,18 +784,18 @@ const se = await import('../src/lib/series.ts')
 const tz = 'Europe/Berlin'
 // Zeitumstellung: 20.10. 18:00 Sommerzeit (16:00Z), eine Woche spaeter 18:00 Winterzeit (17:00Z)
 const dst = { first_starts_at: new Date('2026-10-20T16:00:00Z'), interval_weeks: 1, time_zone: tz }
-check('Gleiche Uhrzeit ueber die Zeitumstellung', se.occurrence(dst, 1).toISOString(), '2026-10-27T17:00:00.000Z')
-check('Alle zwei Wochen', se.occurrence({ ...dst, interval_weeks: 2 }, 1).toISOString(), '2026-11-03T17:00:00.000Z')
+check('Gleiche Uhrzeit ueber die Zeitumstellung', se.occurrence(dst, 1)?.toISOString(), '2026-10-27T17:00:00.000Z')
+check('Alle zwei Wochen', se.occurrence({ ...dst, interval_weeks: 2 }, 1)?.toISOString(), '2026-11-03T17:00:00.000Z')
 check('Beschreibung', se.seriesLabel(dst), 'Jeden Dienstag um 18:00')
 check('Beschreibung alle zwei Wochen', se.seriesLabel({ ...dst, interval_weeks: 2 }), 'Jeden zweiten Dienstag um 18:00')
 
 // Mehrere Wochentage: Montag und Mittwoch, der erste Termin ist Mittwoch, 21.10.
 const monWed = { first_starts_at: new Date('2026-10-21T16:00:00Z'), interval_weeks: 1, time_zone: tz, weekdays: [1, 3] }
 check('Montag und Mittwoch: Reihenfolge ueber die Zeitumstellung',
-  [0, 1, 2, 3].map((k) => se.occurrence(monWed, k).toISOString()),
+  [0, 1, 2, 3].map((k) => se.occurrence(monWed, k)?.toISOString()),
   ['2026-10-21T16:00:00.000Z', '2026-10-26T17:00:00.000Z', '2026-10-28T17:00:00.000Z', '2026-11-02T17:00:00.000Z'])
 check('Montag und Mittwoch alle zwei Wochen',
-  [0, 1, 2].map((k) => se.occurrence({ ...monWed, interval_weeks: 2 }, k).toISOString()),
+  [0, 1, 2].map((k) => se.occurrence({ ...monWed, interval_weeks: 2 }, k)?.toISOString()),
   ['2026-10-21T16:00:00.000Z', '2026-11-02T17:00:00.000Z', '2026-11-04T17:00:00.000Z'])
 check('Beschreibung mehrere Tage', se.seriesLabel(monWed), 'Jeden Montag und Mittwoch um 18:00')
 check('Beschreibung mehrere Tage alle zwei Wochen', se.seriesLabel({ ...monWed, interval_weeks: 2 }), 'Alle zwei Wochen Montag und Mittwoch um 18:00')
@@ -808,9 +808,42 @@ check('Wochentage: nur der eine Tag', se.parseWeekdays([3], wednesday), { ok: tr
 check('Wochentage: sortiert, doppelt raus', se.parseWeekdays([5, 3, 3], wednesday), { ok: true, weekdays: [3, 5] })
 check('Wochentage: Unsinn', [se.parseWeekdays('Mo', wednesday).ok, se.parseWeekdays([0, 3], wednesday).ok, se.parseWeekdays([], wednesday).ok], [false, false, false])
 
+// Wiederholen wie im Kalender
+const cal = (first: string, extra: Record<string, unknown>) =>
+  ({ first_starts_at: new Date(first), interval_weeks: 1, time_zone: tz, ...extra }) as Parameters<typeof se.occurrence>[0]
+check('Alle 3 Tage', se.occurrence(cal('2026-11-17T17:00:00Z', { freq: 'daily', every: 3 }), 1)?.toISOString(), '2026-11-20T17:00:00.000Z')
+check('Alle 3 Wochen, ueber die Zeitumstellung', se.occurrence(cal('2026-10-20T16:00:00Z', { freq: 'weekly', every: 3 }), 1)?.toISOString(), '2026-11-10T17:00:00.000Z')
+const on31 = cal('2026-10-31T17:00:00Z', { freq: 'monthly', month_rule: 'day' })
+check('Jeden Monat am 31.: November faellt aus, Dezember nicht', [se.occurrence(on31, 1), se.occurrence(on31, 2)?.toISOString()], [null, '2026-12-31T17:00:00.000Z'])
+const firstSat = cal('2026-11-07T09:00:00Z', { freq: 'monthly', month_rule: 'nth' })
+check('Jeden ersten Samstag im Monat', [1, 2].map((k) => se.occurrence(firstSat, k)?.toISOString()), ['2026-12-05T09:00:00.000Z', '2027-01-02T09:00:00.000Z'])
+const lastSat = cal('2026-11-28T09:00:00Z', { freq: 'monthly', month_rule: 'last' })
+check('Jeden letzten Samstag im Monat', se.occurrence(lastSat, 1)?.toISOString(), '2026-12-26T09:00:00.000Z')
+check('Jedes Jahr', se.occurrence(cal('2026-11-07T09:00:00Z', { freq: 'yearly' }), 1)?.toISOString(), '2027-11-07T09:00:00.000Z')
+check('Beschriftungen wie im Kalender', [
+  se.seriesDaysLabel(cal('2026-11-17T17:00:00Z', { freq: 'daily', every: 3 })),
+  se.seriesDaysLabel(cal('2026-10-20T16:00:00Z', { freq: 'weekly', every: 3 })),
+  se.seriesDaysLabel(on31),
+  se.seriesDaysLabel(firstSat),
+  se.seriesDaysLabel(lastSat),
+  se.seriesDaysLabel(cal('2026-11-07T09:00:00Z', { freq: 'monthly', month_rule: 'nth', every: 2 })),
+  se.seriesDaysLabel(cal('2026-11-07T09:00:00Z', { freq: 'yearly' })),
+  se.seriesLabel({ ...dst, until_date: '2027-03-31' }),
+], ['Alle 3 Tage', 'Alle 3 Wochen am Dienstag', 'Jeden Monat am 31.', 'Jeden ersten Samstag im Monat',
+  'Jeden letzten Samstag im Monat', 'Alle 2 Monate am ersten Samstag', 'Jedes Jahr am 7. November',
+  'Jeden Dienstag um 18:00, bis 31. März 2027'])
+const sat7 = new Date('2026-11-07T09:00:00Z')
+check('Regel: erster Samstag passt', se.parseRecurrence({ freq: 'monthly', month_rule: 'nth' }, sat7),
+  { ok: true, recurrence: { freq: 'monthly', every: 1, weekdays: null, month_rule: 'nth', until_date: null } })
+check('Regel: 7. ist nicht der letzte Samstag', se.parseRecurrence({ freq: 'monthly', month_rule: 'last' }, sat7).ok, false)
+check('Regel: fuenfter Samstag geht nicht', se.parseRecurrence({ freq: 'monthly', month_rule: 'nth' }, new Date('2026-10-31T09:00:00Z')).ok, false)
+check('Regel: alle 13 Wochen zu viel', se.parseRecurrence({ freq: 'weekly', every: 13 }, sat7).ok, false)
+check('Regel: Ende vor dem Anfang', se.parseRecurrence({ freq: 'daily', until: '2026-11-01' }, sat7).ok, false)
+check('Regel: Unsinn', [se.parseRecurrence(null, sat7).ok, se.parseRecurrence({ freq: 'hourly' }, sat7).ok], [false, false])
+
 const seriesStart = new Date(Date.now() + 2 * 86_400_000)
 seriesStart.setUTCSeconds(0, 0)
-const madeSeries = await ew.createEvent(annaU, place!.id, { ...base, activity: 'Basketball', starts_at: seriesStart.toISOString() }, true, 1)
+const madeSeries = await ew.createEvent(annaU, place!.id, { ...base, activity: 'Basketball', starts_at: seriesStart.toISOString() }, true, { freq: 'weekly' })
 check('Serie angelegt', madeSeries.ok, true)
 const firstEv = (await ev.getEvent(madeSeries.ok ? madeSeries.id : ''))!
 const sid = firstEv.series_id!
@@ -867,9 +900,9 @@ threeStart.setUTCSeconds(0, 0)
 const wd0 = se.isoWeekday(threeStart, tz)
 const threeDays = [wd0, (wd0 % 7) + 1, ((wd0 + 1) % 7) + 1]
 check('Anlegen: erster Tag fehlt in den Wochentagen',
-  await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: threeStart.toISOString() }, true, 1, [(wd0 % 7) + 1]),
-  { ok: false, error: 'Der Wochentag des ersten Termins muss dabei sein.', field: 'repeat_days' })
-const three = await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: threeStart.toISOString() }, true, 1, threeDays)
+  await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: threeStart.toISOString() }, true, { freq: 'weekly', weekdays: [(wd0 % 7) + 1] }),
+  { ok: false, error: 'Der Wochentag des ersten Termins muss dabei sein.', field: 'recurrence' })
+const three = await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: threeStart.toISOString() }, true, { freq: 'weekly', weekdays: threeDays })
 check('Serie an drei Tagen angelegt', three.ok, true)
 const threeSid = (await ev.getEvent(three.ok ? three.id : ''))!.series_id!
 const threeEvents = await query<{ starts_at: Date }>('select starts_at from event where series_id = $1 order by series_index', [threeSid])
@@ -878,6 +911,30 @@ check('Drei Tage: drei Termine an drei Tagen hintereinander',
 const threeInfo = await se.seriesInfo(threeSid)
 check('Info fuer die App: Wochentage', [threeInfo?.weekdays.length, threeInfo?.days_label.startsWith('Jeden ')], [3, true])
 await se.endSeries(threeSid)
+
+// Taeglich mit Ende am Tag danach: zwei Termine, dann nichts mehr
+const dailyStart = new Date(Date.now() + 3 * 86_400_000)
+dailyStart.setUTCSeconds(0, 0)
+const endDay = new Date(dailyStart.getTime() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: tz })
+const daily = await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: dailyStart.toISOString() }, true, { freq: 'daily', until: endDay })
+check('Taeglich mit Ende angelegt', daily.ok, true)
+const dailySid = (await ev.getEvent(daily.ok ? daily.id : ''))!.series_id!
+check('Mit Ende: nach dem letzten Tag entsteht nichts', await se.ensureUpcoming(dailySid, new Date(dailyStart.getTime() + 5 * 86_400_000)), 0)
+check('Mit Ende: genau zwei Termine', (await queryOne<{ n: number }>('select count(*)::int as n from event where series_id = $1', [dailySid]))!.n, 2)
+check('Info: Ende und Rhythmus', [(await se.seriesInfo(dailySid))?.freq, (await se.seriesInfo(dailySid))?.until], ['daily', endDay])
+await se.endSeries(dailySid)
+
+// Monatlich am n-ten Wochentag: zweiter Termin vier oder fuenf Wochen spaeter, gleicher Wochentag
+const monthlyStart = new Date(Date.now() + 2 * 86_400_000)
+monthlyStart.setUTCSeconds(0, 0)
+const monthlyRule = Number(monthlyStart.toLocaleDateString('de-DE', { timeZone: tz, day: 'numeric' })) > 28 ? 'last' : 'nth'
+const monthly = await ew.createEvent(ellaU, place!.id, { ...base, activity: 'Laufen', starts_at: monthlyStart.toISOString() }, true, { freq: 'monthly', month_rule: monthlyRule })
+check('Monatlich angelegt', monthly.ok, true)
+const monthlySid = (await ev.getEvent(monthly.ok ? monthly.id : ''))!.series_id!
+const monthlyEvents = await query<{ starts_at: Date }>('select starts_at from event where series_id = $1 order by series_index', [monthlySid])
+const gapDays = Math.round((new Date(monthlyEvents[1]!.starts_at).getTime() - monthlyStart.getTime()) / 86_400_000)
+check('Monatlich: 4 oder 5 Wochen spaeter, gleicher Wochentag', [28, 35].includes(gapDays), true)
+await se.endSeries(monthlySid)
 check('Info fuer die App', [info?.status, info?.interval_weeks, info?.label.startsWith('Jeden '), info?.share_path], ['ended', 1, true, `/serie/${sid}`])
 const endedTarget = await se.seriesTarget(sid)
 check('Aushang einer beendeten Serie: letzter Termin, der sagt, was los ist',
@@ -924,7 +981,7 @@ await ew.deleteUnusedMeetpoint(mpId)
 check('Benutzter Treffpunkt bleibt', (await queryOne('select id from place where id = $1', [mpId])) !== null, true)
 
 const annasHome = await ew.createMeetpoint(mia, { label: 'Bei Anna', lat: 51.17, lon: 7.01 })
-const privateEv = await ew.createEvent(miaU, annasHome.ok ? annasHome.id : '', { ...base, activity: 'Spieleabend', visibility: 'link', starts_at: new Date(Date.now() + 4 * 86_400_000).toISOString() }, true, 1)
+const privateEv = await ew.createEvent(miaU, annasHome.ok ? annasHome.id : '', { ...base, activity: 'Spieleabend', visibility: 'link', starts_at: new Date(Date.now() + 4 * 86_400_000).toISOString() }, true, { freq: 'weekly' })
 check('Nur mit Link: nicht in deiner Naehe', (await ar.eventsInAreas([h])).some((e) => privateEv.ok && e.id === privateEv.id), false)
 const privDetail = await api.eventDetail((await ev.getEvent(privateEv.ok ? privateEv.id : ''))!, null)
 check('Nur mit Link: Teilen ueber /e/', privDetail.share_path.startsWith('/e/'), true)

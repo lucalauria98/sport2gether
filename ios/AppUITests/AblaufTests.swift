@@ -101,7 +101,7 @@ final class AblaufTests: XCTestCase {
         chooseOwnActivity("Kubb")
         // Jede Woche (E13)
         app.buttons["form.repeat"].tap()
-        app.buttons["Jede Woche"].tap()
+        app.buttons["Wöchentlich"].tap()
         // Einen zweiten Wochentag dazu, der des ersten Termins ist fest
         let extraDay = (1...7).map { app.buttons["form.day.\($0)"] }
             .first { $0.waitForExistence(timeout: 2) && ($0.value as? String ?? "").isEmpty }
@@ -243,6 +243,16 @@ final class AblaufTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["form.save"].waitForExistence(timeout: 10), "Formular kam nicht")
         chooseOwnActivity("Spieleabend")
+        // Wiederholen wie im Kalender: Eigene, monatlich
+        app.buttons["form.repeat"].tap()
+        app.buttons["Eigene"].tap()
+        let freq = app.buttons["form.freq"]
+        XCTAssertTrue(freq.waitForExistence(timeout: 5), "Keine Häufigkeit unter Eigene")
+        freq.tap()
+        app.buttons["Monatlich"].tap()
+        XCTAssertTrue(element("form.monthRule").waitForExistence(timeout: 5), "Keine Auswahl, wann im Monat")
+        XCTAssertTrue(element("form.repeatSummary").label.contains("Monat"), "Monatlich nicht in der Vorschau")
+        snapshot("t2a-monatlich")
         app.swipeUp()
         // Auf den Schalter selbst, die Beschriftung schaltet nicht
         app.switches["form.linkOnly"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
@@ -251,6 +261,7 @@ final class AblaufTests: XCTestCase {
         app.buttons["form.save"].tap()
 
         XCTAssertTrue(element("event.linkOnly").waitForExistence(timeout: 10), "Nicht als nur mit Link markiert")
+        XCTAssertTrue(app.staticTexts["event.series"].label.contains("Monat"), "Nicht monatlich")
         XCTAssertTrue(app.staticTexts["Spieleabend"].firstMatch.exists)
         snapshot("t3-termin")
         // Einladen: Knopf da und antippbar, das Teilen selbst macht iOS

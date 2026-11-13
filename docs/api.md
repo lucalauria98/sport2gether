@@ -206,7 +206,9 @@ der eigene Stand und die Teilnehmenden dazu.
 - `visibility` ist `public` oder `link`. `share_path` ist der Pfad auf der
   Webseite zum Einladen: `/events/<id>`, bei „nur mit Link“ `/e/<geheim>`.
 - `series` ist `null` oder die Serie, zu der der Termin gehört (E13):
-  `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Montag und Dienstag um 18:00", "days_label": "Jeden Montag und Dienstag", "weekdays": [1, 2], "share_path": "/serie/…" }`.
+  `{ "id": "…", "interval_weeks": 1, "status": "active", "label": "Jeden Montag und Dienstag um 18:00", "days_label": "Jeden Montag und Dienstag", "weekdays": [1, 2], "freq": "weekly", "every": 1, "month_rule": null, "until": null, "share_path": "/serie/…" }`.
+  `label` und `days_label` sind fertige Sätze wie „Jeden ersten Samstag im
+  Monat um 10:00, bis 31. März 2027“.
   `status` ist `active`, `paused` (Selbstpause nach zwei Terminen ohne
   Zusagen) oder `ended`. `share_path` ist die feste Adresse der Serie auf der
   Webseite, für Aushänge mit QR-Code (E17): Sie leitet immer zum laufenden
@@ -387,17 +389,29 @@ Angemeldet. Dieselben Regeln wie das Formular der Webseite.
 - `visibility`: `"public"` (Standard) oder `"link"`. Termine nur mit Link stehen
   auf keiner Karte und in keiner Liste, wer den Link (`share_path`) hat, sieht
   und sagt zu (E6).
-- `repeat` (freiwillig): `"weekly"` oder `"biweekly"` macht den Termin zum ersten
-  einer Serie (E13). Es stehen dann immer die nächsten zwei Termine fest, jeder
-  mit eigener Zusagenliste, wer die Serie angelegt hat, ist bei jedem dabei.
-  Gleiche Uhrzeit auch über die Zeitumstellung. Nur der erste zählt zur
-  Grenze von 10 Terminen am Tag. Ungültig: 400 mit `field: "repeat"`.
-- `repeat_days` (freiwillig, nur mit `repeat`): mehrere Wochentage, ISO von 1
-  (Montag) bis 7 (Sonntag), etwa `[1, 2]` für Montag und Dienstag. Der
-  Wochentag von `starts_at` (Ortszeit Berlin) muss dabei sein, sonst 400 mit
-  `field: "repeat_days"`. Es stehen dann so viele Termine im Voraus fest, wie
-  es Tage sind, mindestens zwei. Ohne `repeat_days` nur der Wochentag des
-  ersten Termins.
+- `recurrence` (freiwillig) macht den Termin zum ersten einer Serie (E13), wie
+  im Kalender:
+  `{ "freq": "monthly", "every": 1, "month_rule": "nth", "until": "2027-03-31" }`.
+  - `freq`: `daily`, `weekly`, `monthly` oder `yearly`.
+  - `every`: alle N Einheiten, Standard 1. Höchstens 30 Tage, 12 Wochen,
+    12 Monate, 5 Jahre.
+  - `weekdays` (nur `weekly`): ISO-Wochentage von 1 (Montag) bis 7 (Sonntag),
+    etwa `[1, 2]`. Der Wochentag von `starts_at` (Ortszeit Berlin) muss dabei
+    sein. Ohne: nur dieser Wochentag.
+  - `month_rule` (nur `monthly` und `yearly`): `day` am gleichen Tag (Standard),
+    `nth` am gleichen n-ten Wochentag (erster Samstag, nur bis zum 28.),
+    `last` am letzten dieses Wochentags im Monat (nur in der letzten Woche).
+    Gibt es den Tag in einem Monat nicht (31. im April), fällt der Termin dort
+    aus, wie im Kalender.
+  - `until` (freiwillig): letzter Tag `YYYY-MM-DD`, höchstens drei Jahre nach
+    dem ersten Termin.
+  Es stehen immer die nächsten zwei Termine fest, bei mehreren Wochentagen eine
+  Woche. Jeder hat eine eigene Zusagenliste, wer die Serie angelegt hat, ist
+  bei jedem dabei. Gleiche Uhrzeit auch über die Zeitumstellung. Nur der erste
+  zählt zur Grenze von 10 Terminen am Tag. Ungültig: 400 mit
+  `field: "recurrence"`.
+- Ältere Form, weiter gültig: `repeat` `"weekly"` oder `"biweekly"`, dazu
+  `repeat_days` wie `weekdays`.
 - 201 mit dem neuen Termin. Wer anlegt, ist automatisch dabei.
 - 409, wenn sich am selben Ort ein öffentlicher Termin überschneidet, und
   `force` nicht wahr ist. Es wird nichts gesperrt, die App bietet Anschließen
