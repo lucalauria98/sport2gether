@@ -342,7 +342,9 @@ final class AblaufTests: XCTestCase {
         label.tap()
         label.typeText(XCUIKeyboardKey.delete.rawValue.repeating(20) + "Arbeit\n")
         app.buttons["2 km"].tap()
-        element("area.favorites").tap()
+        // Nur bestimmte Sportarten in dieser Gegend
+        app.buttons["Nur bestimmte"].tap()
+        element("area.sports").tap()
         let sportSearch = app.searchFields.firstMatch
         XCTAssertTrue(sportSearch.waitForExistence(timeout: 10), "Sportarten kamen nicht")
         sportSearch.tap()
@@ -360,7 +362,7 @@ final class AblaufTests: XCTestCase {
         snapshot("e4-zweite-gegend")
         scrollTo("area.save").tap()
         XCTAssertTrue(app.staticTexts["Arbeit"].waitForExistence(timeout: 5), "Zweite Gegend fehlt")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fußball bis'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["2 km, Fußball"].exists, "Nur Fußball steht nicht dabei")
         snapshot("e5-gegenden")
 
         // Startseite: Reiter je Gegend, Entfernung gilt fuer die gewaehlte

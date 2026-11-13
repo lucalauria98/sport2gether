@@ -24,13 +24,18 @@ struct GegendenTests {
 
     @Test func zusammenfassung() {
         var area = Area(label: "Zuhause", lat: 51.17, lon: 7.01, radiusKm: 5)
-        #expect(area.summary == "5 km")
-        area.favorites = [fussball, tennis]
-        area.favoritesRadiusKm = 20
+        #expect(area.summary == "5 km, alle Sportarten")
+        area.sports = [fussball, tennis]
         #expect(area.summary.hasPrefix("5 km, Fußball"))
-        #expect(area.summary.hasSuffix("Tennis bis 20 km"))
-        area.favoritesRadiusKm = 2
-        #expect(area.effectiveFavoritesRadius == nil, "Kleinerer Umkreis wirkt nicht")
+        #expect(area.summary.hasSuffix("Tennis"))
+    }
+
+    /// Gespeichert mit einer aelteren Version: Lieblingssportarten fallen weg
+    @Test func alteGegendLaesstSichLesen() throws {
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","label":"Zuhause","lat":51.17,"lon":7.01,"radiusKm":5,"favorites":[{"key":"fussball","label":"Fußball"}],"favoritesRadiusKm":20}"#
+        let area = try JSONDecoder().decode(Area.self, from: Data(old.utf8))
+        #expect(area.radiusKm == 5)
+        #expect(area.allSports)
     }
 
     @Test func kartenausschnittPasstZumUmkreis() {
@@ -44,15 +49,12 @@ struct GegendenTests {
         var area = Area(label: "Zuhause", lat: 51.17, lon: 7.01, radiusKm: 5)
         let plain = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(AreaPayload(area))) as! [String: Any]
         #expect(plain["radius_km"] as? Int == 5)
-        #expect(plain["favorites_radius_km"] is NSNull)
-        #expect((plain["favorites"] as? [String])?.isEmpty == true)
+        #expect((plain["sports"] as? [String])?.isEmpty == true, "Leer heisst alle Sportarten")
         #expect(plain["id"] == nil, "Die lokale Id geht nicht an den Server")
 
-        area.favorites = [fussball]
-        area.favoritesRadiusKm = 20
-        let fav = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(AreaPayload(area))) as! [String: Any]
-        #expect(fav["favorites"] as? [String] == ["fussball"])
-        #expect(fav["favorites_radius_km"] as? Int == 20)
+        area.sports = [fussball]
+        let some = try JSONSerialization.jsonObject(with: APIClient.encoder.encode(AreaPayload(area))) as! [String: Any]
+        #expect(some["sports"] as? [String] == ["fussball"])
     }
 
     @Test func gegendenBleibenAufDemGeraet() {
@@ -60,12 +62,12 @@ struct GegendenTests {
         let store = AreaStore(defaults: defaults)
         #expect(store.needsSetup)
         #expect(store.notify)
-        store.save(Area(label: "Zuhause", lat: 51.17, lon: 7.01, radiusKm: 5, favorites: [fussball], favoritesRadiusKm: 20))
+        store.save(Area(label: "Zuhause", lat: 51.17, lon: 7.01, radiusKm: 5, sports: [fussball]))
         store.notify = false
 
         let again = AreaStore(defaults: defaults)
         #expect(again.areas.count == 1)
-        #expect(again.areas.first?.favorites == [fussball])
+        #expect(again.areas.first?.sports == [fussball])
         #expect(!again.notify)
 
         var changed = again.areas[0]

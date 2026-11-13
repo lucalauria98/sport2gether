@@ -51,7 +51,7 @@ struct PlacesMap: View {
             pin.hasEvents && areas.contains { area in
                 CLLocation(latitude: area.lat, longitude: area.lon)
                     .distance(from: CLLocation(latitude: pin.lat, longitude: pin.lon))
-                    <= Double(area.maxRadiusKm * 1000)
+                    <= Double(area.radiusKm * 1000)
             }
         }
     }

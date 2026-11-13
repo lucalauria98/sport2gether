@@ -136,15 +136,13 @@ gespeichert wird dabei nichts. Abgesagte Termine und „nur mit Link“ fehlen.
 ```json
 {
   "areas": [
-    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5,
-      "favorites": ["fussball"], "favorites_radius_km": 20 }
+    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5, "sports": [] }
   ]
 }
 ```
 
 Ein Termin gehört dazu, wenn sein Ort im Umkreis `radius_km` einer Gegend
-liegt, oder wenn seine Aktivität in `favorites` steht und der Ort im Umkreis
-`favorites_radius_km` liegt. Die Regeln der Gegenden stehen bei
+liegt und, falls `sports` nicht leer ist, seine Aktivität dort steht. Die Regeln der Gegenden stehen bei
 `PUT /api/v1/me/areas`. Antwort wie `GET /api/v1/events`, dazu je Termin
 `distance_m` (Entfernung zur nächsten passenden Gegend in Metern), `my_status`
 (angemeldet: `in`, `waiting` oder `null`) und `is_mine`.
@@ -308,19 +306,18 @@ bleiben unberührt.
 ```json
 {
   "areas": [
-    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5,
-      "favorites": ["fussball", "tennis"], "favorites_radius_km": 20 },
+    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5, "sports": [] },
     { "label": "Arbeit", "lat": 51.2, "lon": 7.05, "radius_km": 2,
-      "favorites": [], "favorites_radius_km": null }
+      "sports": ["fussball", "tennis"] }
   ]
 }
 ```
 
-- Höchstens 5 Gegenden. `radius_km` und `favorites_radius_km` 1 bis 50.
+- Höchstens 5 Gegenden. `radius_km` 1 bis 50.
 - `lat` und `lon` werden auf zwei Nachkommastellen gerundet (etwa 1 km).
-- `favorites` sind Schlüssel aus `GET /api/v1/activities`, unbekannte fallen
-  weg. Ist `favorites_radius_km` nicht größer als `radius_km` oder sind keine
-  Sportarten gewählt, fallen beide weg.
+- `sports` leer heißt alle Sportarten, auch unbekannte wie Bierpong. Sonst nur
+  diese, Schlüssel aus `GET /api/v1/activities`, unbekannte fallen weg.
+  Bis 2026-11-13 gab es stattdessen `favorites` mit `favorites_radius_km`.
 - `label` bis 40 Zeichen, leer wird „Gegend“.
 - Antwort: die gespeicherten Gegenden, gerundet. Ungültig: 400 mit
   `field: "areas"`.

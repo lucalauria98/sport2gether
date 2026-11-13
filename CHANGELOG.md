@@ -39,8 +39,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   gibt man seine Postleitzahl ein oder tippt „Meinen Standort verwenden“ und
   wählt einen Umkreis (1 bis 50 km). Die Startseite zeigt dann die kommenden
   Termine in diesem Umkreis mit Entfernung. Im Profil unter „Deine Gegenden“
-  lassen sich weitere Orte hinzufügen, etwa die Arbeit, und je Ort
-  Lieblingssportarten mit größerem Umkreis („Fußball bis 20 km“). Wer
+  lassen sich weitere Orte hinzufügen, etwa die Arbeit. Je Ort wählt man
+  „Alle Sportarten“ oder „Nur bestimmte“, etwa nur Fußball und Tennis. Wer
   angemeldet ist, bekommt bei neuen Terminen in seinen Gegenden eine
   Nachricht; das lässt sich abschalten. Die Karte öffnet sich über den Knopf
   oben rechts und zeigt den Umkreis als Kreis. Tabs: In der Nähe, Meine
@@ -70,11 +70,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   es oben ein Suchfeld für Platz oder Straße, nahe Orte zuerst, die Karte bleibt
   darunter. Jeder Termin lässt sich mit „In Kalender eintragen“ in den
   iPhone-Kalender übernehmen. Die Auswahl der Aktivität und der
-  Lieblingssportarten hat ein Suchfeld („fuss“ findet Fußball); fehlt etwas,
+  Sportarten einer Gegend hat ein Suchfeld („fuss“ findet Fußball); fehlt etwas,
   lässt es sich im Termin trotzdem eintragen oder als neue Sportart vorschlagen.
 - **iPhone-App: Gegenden mit Karte und Reitern**: Beim Festlegen einer Gegend
-  zeigt eine Karte den Umkreis als Kreis, den größeren Umkreis für
-  Lieblingssportarten gestrichelt. Statt der Postleitzahl geht auch ein
+  zeigt eine Karte den Umkreis als Kreis. Statt der Postleitzahl geht auch ein
   Ortsname, auch im Ausland. Bei mehreren Gegenden wählt man auf der Startseite
   oben die Gegend, die Entfernungen gelten dann von dort. Die Karte der
   Startseite zeigt nur Orte mit Terminen im Umkreis, die grauen Punkte aller

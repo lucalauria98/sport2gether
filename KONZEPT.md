@@ -35,8 +35,8 @@ Wunsch über einen Knopf, sie ist nicht der Startbildschirm (E19).
 **Drin, weil Apple es verlangt:** Konto löschen in der App, Inhalte melden,
 Link zur Datenschutzerklärung.
 
-**Drin seit dem 2026-11-12 (E19):** Gegenden mit Umkreis, Lieblingssportarten
-mit größerem Umkreis, Nachricht bei neuen Terminen in den Gegenden. Dazu auf
+**Drin seit dem 2026-11-12 (E19):** Gegenden mit Umkreis, für alle oder nur
+bestimmte Sportarten, Nachricht bei neuen Terminen in den Gegenden. Dazu auf
 Wunsch des Nutzers: Serientermine nach E13 (ohne Erinnerung und ohne Ändern der
 ganzen Serie), Ortssuche beim Anlegen, Termin in den Kalender, Suche in den
 Aktivitäten mit Vorschlag für fehlende, Aushang mit QR-Code für Termin und Ort
@@ -438,8 +438,10 @@ Hochladen immer länger dauern als erwartet.
 
 Entschieden am 2026-11-12, ändert 1.1. Beim ersten Start legt man eine Gegend
 fest, per Postleitzahl oder einmal per Standort, mit Umkreis. Weitere Gegenden
-(Arbeit) kommen im Profil dazu, höchstens fünf. Je Gegend gibt es optional
-Lieblingssportarten mit größerem Umkreis: alles bis 5 km, Fußball bis 20 km.
+(Arbeit) kommen im Profil dazu, höchstens fünf. Je Gegend wählt man alle
+Sportarten oder nur bestimmte („nur Fußball und Tennis“). **Geändert am
+2026-11-13** auf Wunsch des Nutzers: Vorher gab es Lieblingssportarten mit
+größerem Umkreis („alles bis 5 km, Fußball bis 20 km“), das braucht es nicht.
 Die Startseite zeigt die kommenden Termine aus allen Gegenden mit Entfernung.
 Die Karte öffnet sich über einen Knopf oben rechts, mit dem Umkreis als Kreis.
 Wer angemeldet ist, bekommt bei neuen Terminen in seinen Gegenden eine
@@ -900,4 +902,5 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-11-12 | E20: Treffpunkt frei wählen, Termine nur mit Einladungslink in der App. Ideen und Feedback aus der App. |
 | 2026-11-13 | E17 ergänzt: Aushang mit QR-Code auch für Termine, Serien mit fester Adresse. |
 | 2026-11-13 | E13 ergänzt: Serien an mehreren Wochentagen. |
+| 2026-11-13 | E19 geändert: je Gegend alle oder nur bestimmte Sportarten, keine Lieblingssportarten mit größerem Umkreis mehr. |
 | 2026-11-13 | E21: Der Termin ist die Gruppe. Gruppenchat für die Gruppe, bei Serien über alle Wochen. Folgen in der App, gegenseitig heißt Freunde. Weiter keine Direktnachrichten. |

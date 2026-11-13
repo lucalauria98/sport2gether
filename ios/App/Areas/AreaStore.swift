@@ -1,53 +1,59 @@
 import Foundation
 import MapKit
 
-/// Eine Gegend: Ort mit Umkreis, optional ein groesserer Umkreis fuer
-/// Lieblingssportarten (KONZEPT.md E19). Der Punkt ist auf zwei
-/// Nachkommastellen gerundet, etwa 1 km (L4).
+/// Eine Gegend: Ort mit Umkreis, fuer alle Sportarten oder nur fuer
+/// ausgewaehlte (KONZEPT.md E19). Der Punkt ist auf zwei Nachkommastellen
+/// gerundet, etwa 1 km (L4).
 struct Area: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var label: String
     var lat: Double
     var lon: Double
     var radiusKm: Int
-    var favorites: [Activity] = []
-    var favoritesRadiusKm: Int?
+    /// Leer heisst: alle Sportarten
+    var sports: [Activity] = []
 
     static let radii = [1, 2, 5, 10, 20, 50]
 
-    init(label: String, lat: Double, lon: Double, radiusKm: Int,
-         favorites: [Activity] = [], favoritesRadiusKm: Int? = nil) {
+    init(label: String, lat: Double, lon: Double, radiusKm: Int, sports: [Activity] = []) {
         self.label = label
         self.lat = Self.round(lat)
         self.lon = Self.round(lon)
         self.radiusKm = radiusKm
-        self.favorites = favorites
-        self.favoritesRadiusKm = favoritesRadiusKm
+        self.sports = sports
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, label, lat, lon, radiusKm, sports
+    }
+
+    /// Aeltere gespeicherte Gegenden haben noch keine Sportarten, die
+    /// Lieblingssportarten von frueher fallen weg.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        label = try c.decode(String.self, forKey: .label)
+        lat = try c.decode(Double.self, forKey: .lat)
+        lon = try c.decode(Double.self, forKey: .lon)
+        radiusKm = try c.decode(Int.self, forKey: .radiusKm)
+        sports = try c.decodeIfPresent([Activity].self, forKey: .sports) ?? []
     }
 
     static func round(_ x: Double) -> Double { (x * 100).rounded() / 100 }
 
-    /// Wirkt nur, wenn es Sportarten gibt und der Umkreis groesser ist.
-    var effectiveFavoritesRadius: Int? {
-        guard !favorites.isEmpty, let r = favoritesRadiusKm, r > radiusKm else { return nil }
-        return r
-    }
-
-    var maxRadiusKm: Int { max(radiusKm, effectiveFavoritesRadius ?? 0) }
+    var allSports: Bool { sports.isEmpty }
 
     var center: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
 
-    /// "5 km" oder "5 km, Fußball und Tennis bis 20 km"
+    /// "5 km, alle Sportarten" oder "5 km, Fußball und Tennis"
     var summary: String {
-        guard let far = effectiveFavoritesRadius else { return "\(radiusKm) km" }
-        let names = favorites.map(\.label).formatted(.list(type: .and))
-        return "\(radiusKm) km, \(names) bis \(far) km"
+        "\(radiusKm) km, \(allSports ? "alle Sportarten" : sports.map(\.label).formatted(.list(type: .and)))"
     }
 
     /// Kartenausschnitt, der den ganzen Umkreis zeigt. Hoechstens 0,9 Grad,
     /// sonst laedt die Karte keine Orte.
     var region: MKCoordinateRegion {
-        let delta = min(Double(maxRadiusKm) * 2.4 / 111, 0.9)
+        let delta = min(Double(radiusKm) * 2.4 / 111, 0.9)
         return MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: delta, longitudeDelta: delta))
     }
 }
@@ -58,32 +64,20 @@ struct AreaPayload: Encodable, Equatable {
     let lat: Double
     let lon: Double
     let radiusKm: Int
-    let favorites: [String]
-    let favoritesRadiusKm: Int?
+    /// Leer: alle Sportarten
+    let sports: [String]
 
     init(_ area: Area) {
         label = area.label
         lat = area.lat
         lon = area.lon
         radiusKm = area.radiusKm
-        favoritesRadiusKm = area.effectiveFavoritesRadius
-        favorites = favoritesRadiusKm == nil ? [] : area.favorites.map(\.key)
+        sports = area.sports.map(\.key)
     }
 
     enum CodingKeys: String, CodingKey {
-        case label, lat, lon, favorites
+        case label, lat, lon, sports
         case radiusKm = "radius_km"
-        case favoritesRadiusKm = "favorites_radius_km"
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(label, forKey: .label)
-        try c.encode(lat, forKey: .lat)
-        try c.encode(lon, forKey: .lon)
-        try c.encode(radiusKm, forKey: .radiusKm)
-        try c.encode(favorites, forKey: .favorites)
-        try c.encode(favoritesRadiusKm, forKey: .favoritesRadiusKm)
     }
 }
 

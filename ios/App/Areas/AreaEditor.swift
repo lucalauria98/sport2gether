@@ -1,9 +1,9 @@
 import MapKit
 import SwiftUI
 
-/// Gegend festlegen: Ort per Standort oder Postleitzahl, Umkreis, optional
-/// Lieblingssportarten mit groesserem Umkreis. Beim ersten Start, beim
-/// Hinzufuegen und beim Bearbeiten.
+/// Gegend festlegen: Ort per Standort oder Postleitzahl, Umkreis, alle
+/// Sportarten oder nur bestimmte. Beim ersten Start, beim Hinzufuegen und
+/// beim Bearbeiten.
 struct AreaEditor: View {
     enum Mode {
         case firstStart
@@ -21,8 +21,9 @@ struct AreaEditor: View {
     @State private var place: FoundPlace?
     @State private var postalCode = ""
     @State private var radiusKm = 5
-    @State private var favorites: [Activity] = []
-    @State private var favoritesRadiusKm = 20
+    /// Nur bestimmte Sportarten statt aller
+    @State private var onlySome = false
+    @State private var sports: [Activity] = []
     @State private var searching = false
     @State private var error: String?
     @State private var confirmDelete = false
@@ -45,8 +46,7 @@ struct AreaEditor: View {
 
             if let place {
                 Section {
-                    AreaPreviewMap(place: place, radiusKm: radiusKm,
-                                   favoritesRadiusKm: favorites.isEmpty ? nil : favoritesRadiusKm)
+                    AreaPreviewMap(place: place, radiusKm: radiusKm)
                         .frame(height: 220)
                         .listRowInsets(EdgeInsets())
                         .accessibilityIdentifier("area.map")
@@ -66,7 +66,7 @@ struct AreaEditor: View {
                     Text("Termine in diesem Umkreis siehst du auf der Startseite.")
                 }
 
-                if radiusKm < Area.radii.last! { favoritesSection }
+                sportsSection
 
                 if !isFirstStart {
                     Section("Name") {
@@ -104,12 +104,6 @@ struct AreaEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .disabled(searching)
         .onAppear(perform: fill)
-        .onChange(of: radiusKm) { _, new in
-            // Der groessere Umkreis muss groesser bleiben
-            if favoritesRadiusKm <= new {
-                favoritesRadiusKm = Area.radii.first { $0 > new } ?? Area.radii.last!
-            }
-        }
         .confirmationDialog("Gegend entfernen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Entfernen", role: .destructive) {
                 if case .edit(let area) = mode { store.remove(area) }
@@ -163,25 +157,30 @@ struct AreaEditor: View {
         }
     }
 
-    private var favoritesSection: some View {
+    /// Alle Sportarten oder nur bestimmte, etwa nur Fussball und Tennis
+    private var sportsSection: some View {
         Section {
-            NavigationLink {
-                SportsPicker(selection: $favorites)
-            } label: {
-                LabeledContent("Sportarten",
-                               value: favorites.isEmpty ? "Keine" : favorites.map(\.label).formatted(.list(type: .and)))
+            Picker("Sportarten", selection: $onlySome.animation()) {
+                Text("Alle Sportarten").tag(false)
+                Text("Nur bestimmte").tag(true)
             }
-            .accessibilityIdentifier("area.favorites")
-            if !favorites.isEmpty {
-                Picker("Umkreis dafür", selection: $favoritesRadiusKm) {
-                    ForEach(Area.radii.filter { $0 > radiusKm }, id: \.self) { Text("\($0) km").tag($0) }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("area.sportsMode")
+            if onlySome {
+                NavigationLink {
+                    SportsPicker(selection: $sports)
+                } label: {
+                    LabeledContent("Welche",
+                                   value: sports.isEmpty ? "Noch keine" : sports.map(\.label).formatted(.list(type: .and)))
                 }
-                .accessibilityIdentifier("area.favoritesRadius")
+                .accessibilityIdentifier("area.sports")
             }
         } header: {
-            Text("Lieblingssportarten weiter weg")
+            Text("Was willst du sehen?")
         } footer: {
-            Text("Zum Beispiel alles bis 5 km, aber Fußball bis 20 km. Freiwillig.")
+            Text(onlySome
+                 ? "Auf der Startseite und in Nachrichten nur diese Sportarten. Ohne Auswahl bleibt es bei allen."
+                 : "Alles, was in deinem Umkreis los ist.")
         }
     }
 
@@ -207,8 +206,8 @@ struct AreaEditor: View {
             label = area.label
             place = FoundPlace(name: area.label, lat: area.lat, lon: area.lon)
             radiusKm = area.radiusKm
-            favorites = area.favorites
-            favoritesRadiusKm = area.favoritesRadiusKm ?? 20
+            sports = area.sports
+            onlySome = !area.sports.isEmpty
         }
     }
 
@@ -235,11 +234,10 @@ struct AreaEditor: View {
 
     private func save() {
         guard let place else { return }
-        let far = favoritesRadiusKm > radiusKm ? favoritesRadiusKm : Area.radii.first { $0 > radiusKm }
         var area = Area(
             label: label.trimmingCharacters(in: .whitespaces).isEmpty ? place.name : label.trimmingCharacters(in: .whitespaces),
             lat: place.lat, lon: place.lon, radiusKm: radiusKm,
-            favorites: favorites, favoritesRadiusKm: favorites.isEmpty ? nil : far
+            sports: onlySome ? sports : []
         )
         if case .edit(let existing) = mode { area.id = existing.id }
         store.save(area)
@@ -334,12 +332,10 @@ struct SportsPicker: View {
     }
 }
 
-/// Vorschau: der Ort und sein Umkreis als Kreis, der groessere fuer
-/// Lieblingssportarten gestrichelt. Folgt dem gewaehlten Umkreis.
+/// Vorschau: der Ort und sein Umkreis als Kreis. Folgt dem gewaehlten Umkreis.
 struct AreaPreviewMap: View {
     let place: FoundPlace
     let radiusKm: Int
-    let favoritesRadiusKm: Int?
 
     @State private var position: MapCameraPosition = .automatic
 
@@ -347,17 +343,10 @@ struct AreaPreviewMap: View {
         CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon)
     }
 
-    private var shownKm: Int {
-        max(radiusKm, favoritesRadiusKm.map { $0 > radiusKm ? $0 : 0 } ?? 0)
-    }
+    private var shownKm: Int { radiusKm }
 
     var body: some View {
         Map(position: $position, interactionModes: []) {
-            if let far = favoritesRadiusKm, far > radiusKm {
-                MapCircle(center: center, radius: CLLocationDistance(far * 1000))
-                    .foregroundStyle(.orange.opacity(0.04))
-                    .stroke(.orange.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            }
             MapCircle(center: center, radius: CLLocationDistance(radiusKm * 1000))
                 .foregroundStyle(.orange.opacity(0.12))
                 .stroke(.orange, lineWidth: 2)
