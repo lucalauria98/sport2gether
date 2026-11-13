@@ -7,6 +7,20 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Gruppenchat an jedem Termin (E21)**: Wer zusagt oder auf der Warteliste
+  steht, und wer den Termin angelegt hat, schreibt im Gruppenchat mit. Bei einer
+  Serie gibt es einen Chat für alle Wochen, die feste Gruppe entsteht so von
+  selbst. Wer nicht dabei ist, sieht nur, wie viele Nachrichten es gibt. Neue
+  Nachrichten zeigt die App als Zahl am Tab „Meine Termine“, am Termin und in
+  der Liste. Lange drücken auf eine Nachricht: kopieren, melden oder löschen
+  (eigene, als Ersteller des Termins alle). Auf der Webseite heißen die
+  „Absprachen“ jetzt ebenfalls Gruppenchat und folgen denselben Regeln.
+  Direktnachrichten zwischen zwei Personen gibt es weiterhin nicht.
+- **Folgen in der App (E6, E21)**: Ein Tipp auf einen Namen, bei den
+  Teilnehmenden, im Chat oder bei „Angelegt von“, öffnet die Person mit ihren
+  kommenden Terminen und einem Knopf „Folgen“, ohne Anfrage. Wer sich
+  gegenseitig folgt, steht als „Freunde“ da. Im Profil unter „Leute, denen du
+  folgst“ stehen beide Listen.
 - **Aushang mit QR-Code (E17)**: Auf jeder Terminseite und jeder Ortsseite der
   App gibt es „Aushang mit QR-Code“. Das ergibt ein A4-Blatt mit Sportart,
   Titel, Zeit, Ort und einem großen QR-Code, etwa für das schwarze Brett im
@@ -161,6 +175,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
   einen eigenen Pool öffnet.
 
 ### Geändert
+
+- **Höchstens 60 Nachrichten pro Stunde** statt 30 Kommentare, weil ein Chat
+  lebhafter ist als ein Kommentarstrang.
 - **Umkreis-Abos mit Namen**: Gegenden aus der App erscheinen im Profil der
   Webseite mit ihrem Namen („Arbeit: 2 km Umkreis“). Sie lösen dieselben
   Nachrichten aus wie Umkreis-Abos der Webseite.

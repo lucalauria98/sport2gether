@@ -22,6 +22,8 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
     var isMine: Bool? = nil
     /// Nur bei "In deiner Naehe": Entfernung zur naechsten Gegend
     var distanceM: Int? = nil
+    /// Nur bei "Meine Termine": neue Nachrichten im Gruppenchat
+    var chatUnread: Int = 0
 
     var isCancelled: Bool { status == "cancelled" }
 
@@ -33,6 +35,7 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         case myStatus = "my_status"
         case isMine = "is_mine"
         case distanceM = "distance_m"
+        case chatUnread = "chat_unread"
     }
 
     init(id: String, title: String, activityLabel: String, startsAt: Date, going: Int,
@@ -65,6 +68,7 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         myStatus = try c.decodeIfPresent(String.self, forKey: .myStatus)
         isMine = try c.decodeIfPresent(Bool.self, forKey: .isMine)
         distanceM = try c.decodeIfPresent(Int.self, forKey: .distanceM)
+        chatUnread = try c.decodeIfPresent(Int.self, forKey: .chatUnread) ?? 0
     }
 }
 

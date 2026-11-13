@@ -47,6 +47,19 @@ final class AblaufTests: XCTestCase {
         let waiting = element("event.waiting.me")
         XCTAssertTrue(waitForAny([going, waiting], timeout: 10), "Nach der Anmeldung nicht dabei")
         snapshot("2-dabei")
+
+        // Folgen (E6): auf den Namen der Person, die den Termin angelegt hat
+        let creator = element("event.creator")
+        XCTAssertTrue(creator.waitForExistence(timeout: 5), "Kein Link zur Person")
+        let creatorName = creator.label.replacingOccurrences(of: "Angelegt von ", with: "")
+        creator.tap()
+        let follow = app.buttons["person.follow"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 10), "Personenseite kam nicht")
+        follow.tap()
+        XCTAssertTrue(app.buttons["person.unfollow"].waitForExistence(timeout: 10), "Folgen hat nicht geklappt")
+        snapshot("2b-person")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
         let me = app.staticTexts["Uli Test (du)"]
         scrollUntilVisible(me)
         XCTAssertTrue(me.exists, "Eigener Name fehlt in der Liste")
@@ -58,6 +71,11 @@ final class AblaufTests: XCTestCase {
         // Meine Termine ist danach leer, bis man wieder zusagt
         app.tabBars.buttons["Profil"].tap()
         XCTAssertTrue(app.staticTexts["Uli Test"].waitForExistence(timeout: 5))
+        // Wem man folgt, steht im Profil
+        app.buttons["profile.follows"].tap()
+        XCTAssertTrue(app.staticTexts[creatorName].waitForExistence(timeout: 10), "\(creatorName) fehlt unter Du folgst")
+        snapshot("2c-leute")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         deleteAccount()
     }
 
@@ -123,6 +141,24 @@ final class AblaufTests: XCTestCase {
         printOptions.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(waitForGone(printOptions, timeout: 5), "Druckfenster geht nicht zu")
         app.buttons["poster.done"].tap()
+
+        // Gruppenchat der Serie (E21): schreiben, sehen, wieder loeschen
+        scrollTo("event.chat").tap()
+        let input = element("chat.input")
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "Chat kam nicht")
+        XCTAssertTrue(app.staticTexts["Ein Chat für alle Termine der Serie"].exists, "Hinweis zur Serie fehlt")
+        input.tap()
+        input.typeText("Bringt jemand einen Ball mit?")
+        app.buttons["chat.send"].tap()
+        let sentMessage = app.staticTexts["Bringt jemand einen Ball mit?"]
+        XCTAssertTrue(sentMessage.waitForExistence(timeout: 10), "Nachricht nicht zu sehen")
+        snapshot("5d-chat")
+        sentMessage.press(forDuration: 1.2)
+        let deleteMessage = app.buttons["Löschen"]
+        XCTAssertTrue(deleteMessage.waitForExistence(timeout: 5), "Kein Löschen im Menue")
+        deleteMessage.tap()
+        XCTAssertTrue(waitForGone(sentMessage, timeout: 10), "Nachricht nicht geloescht")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Bearbeiten: Ueberschrift aendern
         scrollTo("event.edit").tap()

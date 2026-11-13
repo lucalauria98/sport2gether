@@ -21,7 +21,17 @@ struct Participant: Decodable, Equatable, Identifiable, Sendable {
 /// GET /api/v1/events/:id, auch die Antwort auf Zusagen, Absagen, Aendern.
 struct EventDetail: Decodable, Equatable, Sendable {
     struct Creator: Decodable, Equatable, Sendable {
+        /// Leer, wenn das Konto geloescht wurde
+        var id: String? = nil
         let name: String
+    }
+
+    /// Gruppenchat auf einen Blick (E21)
+    struct Chat: Decodable, Equatable, Sendable {
+        let member: Bool
+        let series: Bool
+        let count: Int
+        let unread: Int
     }
 
     /// Serie, zu der der Termin gehoert (E13)
@@ -61,6 +71,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let cancelReason: String?
     let ended: Bool
     var series: Series? = nil
+    var chat: Chat? = nil
     var visibility: String?
     /// Pfad auf der Webseite zum Teilen, bei "nur mit Link" geheim
     var sharePath: String? = nil
@@ -86,7 +97,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, activity, description, place, creator, going, waiting, status, ended, participants, series
+        case id, title, activity, description, place, creator, going, waiting, status, ended, participants, series, chat
         case customTitle = "custom_title"
         case activityLabel = "activity_label"
         case startsAt = "starts_at"

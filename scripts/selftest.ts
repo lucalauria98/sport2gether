@@ -891,6 +891,57 @@ check('Serie nur mit Link erzeugt nur solche Termine', (await query<{ visibility
 check('Aushang einer Serie nur mit Link fuehrt zum geheimen Link',
   await se.seriesTarget(privSeries!), `/e/${(await ev.getEvent(privateEv.ok ? privateEv.id : ''))!.share_slug}`)
 
+// --- Gruppenchat und Folgen (KONZEPT.md E21) -------------------------------
+
+console.log('\nGruppenchat')
+const ch = await import('../src/lib/chat.ts')
+const chatEv = (await ev.getEvent(mpEvent.ok ? mpEvent.id : ''))!
+const chatOfEv = ch.chatOf(chatEv)
+check('Ohne Zusage nicht in der Gruppe', await ch.isChatMember(chatEv, ben), false)
+check('Ohne Zusage kein Schreiben', await ch.postMessage(chatEv, benU, 'Hallo'), { ok: false, error: 'Sag zu, um mitzuschreiben.', status: 403 })
+await ev.joinEvent(chatEv.id, ben, null)
+check('Mit Zusage in der Gruppe, Erstellerin auch', [await ch.isChatMember(chatEv, ben), await ch.isChatMember(chatEv, mia)], [true, true])
+check('Leere Nachricht', (await ch.postMessage(chatEv, benU, '   ')).ok, false)
+const ballMsg = await ch.postMessage(chatEv, benU, 'Bringt jemand einen Ball mit?')
+check('Ben schreibt', ballMsg.ok, true)
+check('Fuer Mia neu, fuer Ben nicht', [await ch.unreadCount(mia, chatOfEv), await ch.unreadCount(ben, chatOfEv)], [1, 0])
+await ch.markRead(mia, chatOfEv)
+check('Gelesen: nichts mehr neu', await ch.unreadCount(mia, chatOfEv), 0)
+check('API: Chat auf der Terminseite', (await api.eventDetail(chatEv, { ...miaU, email: '', display_name: 'Mia' } as never)).chat, { member: true, series: false, count: 1, unread: 0 })
+check('API: Fremde sehen nur die Zahl', (await api.eventDetail(chatEv, null)).chat, { member: false, series: false, count: 1, unread: 0 })
+const ballAnswer = await ch.postMessage(chatEv, miaU, 'Ich hab einen')
+check('Ben darf Mias Nachricht nicht loeschen', (await ch.deleteMessage(ballAnswer.ok ? ballAnswer.message.id : '', benU)).ok, false)
+check('Mia als Erstellerin darf Bens loeschen', (await ch.deleteMessage(ballMsg.ok ? ballMsg.message.id : '', miaU)).ok, true)
+check('Geloeschtes fehlt', (await ch.chatMessages(chatOfEv)).map((m) => m.body), ['Ich hab einen'])
+await ev.leaveEvent(chatEv.id, ben)
+check('Nach dem Absagen nicht mehr in der Gruppe', await ch.isChatMember(chatEv, ben), false)
+
+// Serie: ein Chat fuer alle Wochen
+const seriesOcc = await query<{ id: string }>('select id from event where series_id = $1 order by series_index', [privSeries])
+const occFirst = (await ev.getEvent(seriesOcc[0]!.id))!
+const occSecond = (await ev.getEvent(seriesOcc[1]!.id))!
+await ev.joinEvent(occSecond.id, ben, null)
+check('Serie: Zusage bei irgendeinem Termin reicht', await ch.isChatMember(occFirst, ben), true)
+const weekMsg = await ch.postMessage(occSecond, benU, 'Bin nächste Woche dabei')
+check('Serie: derselbe Chat in jeder Woche', (await ch.chatMessages(ch.chatOf(occFirst))).map((m) => m.body), ['Bin nächste Woche dabei'])
+check('Serie: Nachricht haengt an der Serie, nicht am Termin',
+  await queryOne('select event_id from comment where id = $1', [weekMsg.ok ? weekMsg.message.id : '']), { event_id: null })
+check('Serie: Mia darf als Erstellerin loeschen', (await ch.deleteMessage(weekMsg.ok ? weekMsg.message.id : '', miaU)).ok, true)
+
+console.log('\nFolgen')
+const pe = await import('../src/lib/people.ts')
+await follows.followUser(ben, mia)
+check('Folgen ohne Anfrage', await pe.relation(ben, mia), { i_follow: true, follows_me: false, friends: false })
+await follows.followUser(mia, ben)
+check('Gegenseitig heisst Freunde', (await pe.relation(ben, mia)).friends, true)
+check('Listen mit Freunden', (await pe.followLists(ben)).following.filter((p) => p.id === mia).map((p) => p.friends), [true])
+const miaPerson = await pe.personJson(mia, null)
+check('Person: kommender Termin am Treffpunkt', miaPerson?.events.some((e) => mpEvent.ok && e.id === mpEvent.id), true)
+check('Person: nur mit Link fehlt', miaPerson?.events.some((e) => e.id === occFirst.id), false)
+check('Unbekannte Person', await pe.personJson('00000000-0000-4000-8000-000000000000', null), null)
+await follows.unfollowUser(ben, mia)
+check('Entfolgen', (await pe.relation(ben, mia)).i_follow, false)
+
 console.log('\nFeedback')
 await exec(`insert into feedback (user_id, text) values ($1, 'Dunkelmodus bitte')`, [mia])
 for (let i = 0; i < 9; i++) await exec(`insert into feedback (user_id, text) values ($1, 'mehr')`, [mia])

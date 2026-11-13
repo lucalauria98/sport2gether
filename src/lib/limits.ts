@@ -8,7 +8,8 @@ import { queryOne } from './db'
 export const LIMITS = {
   place: { max: 5, windowHours: 24, label: 'neue Orte', per: 'Tag' },
   event: { max: 10, windowHours: 24, label: 'Termine', per: 'Tag' },
-  comment: { max: 30, windowHours: 1, label: 'Kommentare', per: 'Stunde' },
+  // Gruppenchat (E21): ein lebhafter Chat braucht mehr als ein Kommentarstrang
+  comment: { max: 60, windowHours: 1, label: 'Nachrichten', per: 'Stunde' },
   report: { max: 20, windowHours: 24, label: 'Meldungen', per: 'Tag' },
   feedback: { max: 10, windowHours: 24, label: 'Ideen', per: 'Tag' },
 } as const

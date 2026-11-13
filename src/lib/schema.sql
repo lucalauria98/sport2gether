@@ -347,6 +347,21 @@ create table if not exists comment (
 );
 create index if not exists comment_event_idx on comment(event_id, created_at);
 
+-- Gruppenchat (KONZEPT.md E11, E21). Bei einer Serie gehoert der Chat der
+-- Serie und bleibt ueber alle Wochen derselbe, dann ist event_id leer.
+alter table comment add column if not exists series_id uuid references series(id) on delete cascade;
+alter table comment alter column event_id drop not null;
+create index if not exists comment_series_idx on comment(series_id, created_at);
+
+-- Bis wann jemand einen Chat gelesen hat, fuer die Zahl neuer Nachrichten.
+-- chat ist 'e:<termin>' oder 's:<serie>'.
+create table if not exists chat_read (
+  user_id  uuid not null references app_user(id) on delete cascade,
+  chat     text not null,
+  read_at  timestamptz not null default now(),
+  primary key (user_id, chat)
+);
+
 -- Kommentare bleiben nach dem Loeschen eines Kontos stehen, ohne Autor
 -- (Anzeige: "Geloeschtes Konto"). Fuer aeltere Datenbanken.
 alter table comment alter column user_id drop not null;

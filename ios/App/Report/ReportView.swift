@@ -4,11 +4,14 @@ import SwiftUI
 enum ReportTarget: Identifiable, Hashable {
     case event(id: String, title: String)
     case user(id: String, name: String)
+    /// Nachricht im Gruppenchat (E21)
+    case message(id: String, author: String)
 
     var id: String {
         switch self {
         case .event(let id, _): "event-\(id)"
         case .user(let id, _): "user-\(id)"
+        case .message(let id, _): "message-\(id)"
         }
     }
 
@@ -16,12 +19,13 @@ enum ReportTarget: Identifiable, Hashable {
         switch self {
         case .event: "event"
         case .user: "user"
+        case .message: "comment"
         }
     }
 
     var targetID: String {
         switch self {
-        case .event(let id, _), .user(let id, _): id
+        case .event(let id, _), .user(let id, _), .message(let id, _): id
         }
     }
 
@@ -29,6 +33,7 @@ enum ReportTarget: Identifiable, Hashable {
         switch self {
         case .event(_, let title): "Termin „\(title)“ melden"
         case .user(_, let name): "\(name) melden"
+        case .message(_, let author): "Nachricht von \(author) melden"
         }
     }
 }

@@ -55,6 +55,7 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Profil")
+            .appDestinations()
             .loginSheet(isPresented: $showLogin, reason: "Melde dich an, um zuzusagen und Termine anzulegen.")
             .confirmationDialog("Konto wirklich löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Konto endgültig löschen", role: .destructive) {
@@ -111,6 +112,12 @@ struct ProfileView: View {
 
             NavigationLink("Name ändern") { NameEditView() }
                 .accessibilityIdentifier("profile.rename")
+            NavigationLink {
+                FollowListView()
+            } label: {
+                Label("Leute, denen du folgst", systemImage: "person.2")
+            }
+            .accessibilityIdentifier("profile.follows")
             Button("Abmelden") { Task { await session.signOut() } }
                 .accessibilityIdentifier("profile.signOut")
         } footer: {

@@ -28,6 +28,7 @@ import { fanOutJoin } from './fanout'
 import { createEvent } from './event-write'
 import { createReport } from './reports'
 import { followUser, unfollowUser } from './follows'
+import { deleteMessage, postMessage } from './chat'
 import {
   createRadiusSubscription,
   deleteSubscription,
@@ -462,17 +463,12 @@ export async function commentAction(
   if (!user) return fail('Dafür musst du angemeldet sein.')
 
   const eventId = String(form.get('event_id') ?? '')
-  const body = String(form.get('body') ?? '').trim().slice(0, 2000)
-  if (body.length === 0) return fail('Bitte schreib etwas.')
+  const ev = await getEvent(eventId)
+  if (!ev) return fail('Diesen Termin gibt es nicht mehr.')
 
-  const limit = await checkLimit(user, 'comment')
-  if (limit) return fail(limit)
-
-  await exec('insert into comment (event_id, user_id, body) values ($1, $2, $3)', [
-    eventId,
-    user.id,
-    body,
-  ])
+  // Gruppenchat (E21): gleiche Regeln wie in der App
+  const result = await postMessage(ev, user, String(form.get('body') ?? ''))
+  if (!result.ok) return fail(result.error)
   revalidatePath(`/events/${eventId}`)
   return { ok: true }
 }
@@ -484,13 +480,7 @@ export async function deleteCommentAction(form: FormData): Promise<void> {
   const commentId = String(form.get('comment_id') ?? '')
   const eventId = String(form.get('event_id') ?? '')
 
-  const c = await queryOne<{ user_id: string }>('select user_id from comment where id = $1', [
-    commentId,
-  ])
-  if (!c) return
-  if (c.user_id !== user.id && !user.is_admin) return
-
-  await exec('update comment set deleted_at = now() where id = $1', [commentId])
+  await deleteMessage(commentId, user)
   revalidatePath(`/events/${eventId}`)
 }
 

@@ -171,7 +171,7 @@ der eigene Stand und die Teilnehmenden dazu.
     "lat": 51.166,
     "lon": 7.0075
   },
-  "creator": { "name": "Mira" },
+  "creator": { "id": "5e0d…", "name": "Mira" },
   "going": 3,
   "max_participants": 10,
   "min_participants": 4,
@@ -214,6 +214,12 @@ der eigene Stand und die Teilnehmenden dazu.
   Webseite, für Aushänge mit QR-Code (E17): Sie leitet immer zum laufenden
   oder nächsten Termin weiter, bei „nur mit Link“ zu dessen geheimer Adresse.
   Gibt es keinen mehr, zum letzten Termin.
+- `creator.id` ist `null`, wenn das Konto gelöscht wurde. Sonst führt sie zur
+  Person (`GET /api/v1/users/:id`).
+- `chat` ist der Gruppenchat auf einen Blick (E21):
+  `{ "member": true, "series": false, "count": 4, "unread": 1 }`. `member` sagt,
+  ob man zur Gruppe gehört (zugesagt, Warteliste oder angelegt), `unread` zählt
+  neue Nachrichten anderer seit dem letzten Lesen.
 
 ## `GET /api/v1/activities?place_id=…`
 
@@ -339,11 +345,15 @@ die Absage sieht. Aufsteigend nach Beginn, höchstens 100.
       "status": "active",
       "place": { "id": "1b0c…", "name": "Bolzplatz Ohligs" },
       "my_status": "waiting",
-      "is_mine": false
+      "is_mine": false,
+      "chat_unread": 2
     }
   ]
 }
 ```
+
+`chat_unread` zählt neue Nachrichten im Gruppenchat. Bei einer Serie steht die
+Zahl nur beim ersten ihrer Termine in der Liste, damit sie nicht doppelt zählt.
 
 ## Termine anlegen, ändern, zusagen
 
@@ -433,6 +443,80 @@ benachrichtigt. Antwort `{ "ok": true }`. Einen einzelnen Termin sagt
 
 Angemeldet, nur wer die Serie angelegt hat. Startet eine pausierte Serie
 wieder, die nächsten zwei Termine entstehen sofort. Nicht pausiert: 400.
+
+## Gruppenchat (E21)
+
+Die Gruppe ist der Termin: wer zugesagt hat oder wartet, und wer ihn angelegt
+hat. Bei einer Serie gehört der Chat der Serie, dabei ist, wer bei irgendeinem
+ihrer Termine zugesagt hat. Es gibt keine Direktnachrichten.
+
+### `GET /api/v1/events/:id/chat`
+
+Die neuesten 200 Nachrichten, älteste zuerst. Wer nicht zur Gruppe gehört
+(auch ohne Anmeldung), bekommt nur die Zahl und eine leere Liste. Lesen setzt
+den Chat auf „gelesen“. Die App fragt alle paar Sekunden nach, solange der Chat
+offen ist.
+
+```json
+{
+  "member": true,
+  "series": true,
+  "count": 1,
+  "messages": [
+    { "id": "c3a1…", "author": { "id": "5e0d…", "name": "Ben" },
+      "body": "Bringt jemand einen Ball mit?", "created_at": "2026-11-13T17:00:00Z",
+      "mine": false, "can_delete": true }
+  ]
+}
+```
+
+`author` ist `null`, wenn das Konto gelöscht wurde. `can_delete` ist wahr für
+eigene Nachrichten, für die Person, die den Termin oder die Serie angelegt hat,
+und für den Admin.
+
+### `POST /api/v1/events/:id/chat`
+
+Angemeldet. Eingabe `{ "body": "Ich komme zehn Minuten später" }`, 1 bis 2000
+Zeichen. Antwort 201: die Nachricht wie oben. Nicht in der Gruppe: 403
+„Sag zu, um mitzuschreiben.“ Höchstens 60 Nachrichten in der Stunde (429).
+Fehler nennen `field: "body"`.
+
+### `DELETE /api/v1/chat/:id`
+
+Angemeldet. Löscht eine Nachricht, Rechte wie `can_delete` (sonst 403).
+Antwort `{ "ok": true }`. Melden geht über `POST /api/v1/reports` mit
+`target_type: "comment"`.
+
+## Personen und Folgen (E6, E21)
+
+Folgen ohne Anfrage. Folgen sich zwei gegenseitig, sind sie Freunde.
+
+### `GET /api/v1/users/:id`
+
+Eine Person, auch ohne Anmeldung. Unbekannt oder gesperrt: 404.
+
+```json
+{
+  "id": "5e0d…", "name": "Ben", "is_me": false,
+  "i_follow": true, "follows_me": true, "friends": true,
+  "followers": 3, "following": 1,
+  "events": [ { "id": "7d2f…", "title": "Fußball", "…": "wie GET /api/v1/events",
+                "place": { "id": "1b0c…", "name": "Bolzplatz Ohligs" } } ]
+}
+```
+
+`events` sind öffentliche Termine, die die Person angelegt oder zugesagt hat
+und die nicht vorbei sind, höchstens 12.
+
+### `POST /api/v1/users/:id/follow` und `DELETE /api/v1/users/:id/follow`
+
+Angemeldet. Folgen und nicht mehr folgen. Antwort: die Person wie bei GET.
+Sich selbst folgen: 400.
+
+### `GET /api/v1/me/follows`
+
+Angemeldet. `{ "following": [{ "id": "…", "name": "Ben", "friends": true }], "followers": [ … ] }`,
+nach Namen sortiert.
 
 ## `POST /api/v1/activities/suggest`
 

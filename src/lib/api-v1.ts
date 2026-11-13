@@ -4,6 +4,7 @@ import { bearerToken, userFromToken, type User } from './auth'
 import { canManage } from './event-write'
 import { getPlace } from './places'
 import { seriesInfo } from './series'
+import { chatCount, chatOf, isChatMember, unreadCount } from './chat'
 import {
   counts,
   eventTitle,
@@ -109,6 +110,18 @@ export async function eventSummary(e: EventWithPlace) {
   }
 }
 
+/** Gruppenchat auf einen Blick: gehoert man dazu, wie viele, wie viele neu (E21). */
+export async function chatInfo(ev: EventWithPlace, viewer: User | null) {
+  const chat = chatOf(ev)
+  const member = await isChatMember(ev, viewer?.id)
+  return {
+    member,
+    series: chat.kind === 'series',
+    count: await chatCount(chat),
+    unread: member && viewer ? await unreadCount(viewer.id, chat) : 0,
+  }
+}
+
 /**
  * Ein Termin mit allem, was die Terminseite braucht. Angemeldet kommen der
  * eigene Stand und die Namen der Teilnehmenden dazu, sonst sind sie null.
@@ -153,7 +166,7 @@ export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
     visibility: ev.visibility,
     // Zum Teilen: Termine "nur mit Link" haben eine geheime Adresse
     share_path: sharePath(ev),
-    creator: { name: ev.creator_name },
+    creator: { id: ev.creator_id, name: ev.creator_name },
     going: c.going,
     max_participants: ev.max_participants,
     min_participants: ev.min_participants,
@@ -162,6 +175,7 @@ export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
     cancel_reason: ev.cancel_reason,
     ended: hasEnded(ev),
     series: await seriesInfo(ev.series_id),
+    chat: await chatInfo(ev, viewer),
     signed_in: viewer !== null,
     ...mine,
   }

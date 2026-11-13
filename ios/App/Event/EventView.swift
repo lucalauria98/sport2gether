@@ -88,6 +88,10 @@ struct EventView: View {
                 }
             }
 
+            if let chat = event.chat {
+                chatSection(event, chat)
+            }
+
             Section("Teilnehmer") {
                 LabeledContent("Zusagen", value: Participation.text(going: event.going, max: event.maxParticipants))
                     .accessibilityIdentifier("event.going")
@@ -179,6 +183,43 @@ struct EventView: View {
         }
     }
 
+    /// Gruppenchat (E21): fuer alle, die zusagen, bei Serien ueber alle Wochen
+    private func chatSection(_ event: EventDetail, _ chat: EventDetail.Chat) -> some View {
+        Section {
+            if chat.member {
+                NavigationLink(value: Route.chat(eventID: event.id)) {
+                    HStack {
+                        Label("Gruppenchat", systemImage: "bubble.left.and.bubble.right")
+                        Spacer()
+                        if chat.unread > 0 {
+                            Text("\(chat.unread) neu")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .foregroundStyle(.white)
+                                .background(.orange, in: Capsule())
+                                .accessibilityIdentifier("event.chatUnread")
+                        } else if chat.count > 0 {
+                            Text("\(chat.count)").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("event.chat")
+            } else {
+                Label("Gruppenchat", systemImage: "bubble.left.and.bubble.right")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("event.chatLocked")
+            }
+        } footer: {
+            if chat.member {
+                Text(chat.series ? "Ein Chat für alle, die bei der Serie zusagen, über alle Wochen." : "Für alle, die zusagen.")
+            } else {
+                Text(chat.count == 0
+                     ? "Wer zusagt, liest und schreibt mit."
+                     : "\(chat.count == 1 ? "Eine Nachricht" : "\(chat.count) Nachrichten"). Wer zusagt, liest und schreibt mit.")
+            }
+        }
+    }
+
     @ViewBuilder
     private func participantsSection(_ event: EventDetail) -> some View {
         if event.signedIn {
@@ -205,10 +246,18 @@ struct EventView: View {
 
     private func participantRow(_ person: Participant) -> some View {
         let isMe = person.id == session.me?.id
-        return VStack(alignment: .leading, spacing: 2) {
+        let row = VStack(alignment: .leading, spacing: 2) {
             Text(isMe ? "\(person.name) (du)" : person.name)
             if let message = person.message {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        return Group {
+            if isMe {
+                row
+            } else {
+                // Zur Person, dort Folgen (E6)
+                NavigationLink(value: Route.person(id: person.id, name: person.name)) { row }
             }
         }
         .contextMenu {
@@ -372,9 +421,18 @@ private struct EventInfoSection: View {
             if let description = event.description {
                 Text(description)
             }
-            Label("Angelegt von \(event.creator.name)", systemImage: "person")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if let creatorID = event.creator.id {
+                NavigationLink(value: Route.person(id: creatorID, name: event.creator.name)) {
+                    Label("Angelegt von \(event.creator.name)", systemImage: "person")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("event.creator")
+            } else {
+                Label("Angelegt von \(event.creator.name)", systemImage: "person")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

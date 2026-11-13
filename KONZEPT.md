@@ -42,7 +42,10 @@ ganzen Serie), Ortssuche beim Anlegen, Termin in den Kalender, Suche in den
 Aktivitäten mit Vorschlag für fehlende, Aushang mit QR-Code für Termin und Ort
 (E17).
 
-**Nicht drin, auch wenn der Server es kann:** Orten folgen, Folgen, Kommentare,
+**Drin seit dem 2026-11-13 (E21):** Gruppenchat an jedem Termin und jeder
+Serie, Folgen von Personen mit „Freunde“ bei Gegenseitigkeit.
+
+**Nicht drin, auch wenn der Server es kann:** Orten folgen,
 Posteingang in der App, Push, Ort eintragen, Ausstattung korrigieren, Profil mit
 Sportarten und Bild, allgemeine Suche nach Terminen. Diese Liste wird während des MVP
 **nicht geändert**, außer durch eine Entscheidung wie E19. Neues kommt in den
@@ -465,6 +468,45 @@ einen Sportplatz anlegen müsste, füllt die Karte mit Unsinn (E3) oder legt gar
 nichts an. Für Treffen in einer Wohnung wäre die Adresse auf der öffentlichen
 Karte gefährlich, deshalb weist die App dort auf „nur mit Einladungslink“ hin.
 
+### E21 — Der Termin ist die Gruppe, Chat in der Gruppe, Folgen in der App
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers nach Gruppen, Folgen und
+Chatten. Ändert 1.1 und präzisiert E11, ändert E6 und E11 im Kern nicht.
+
+- **Gruppe:** Es gibt keine eigenen Gruppen mit Mitgliederverwaltung. Die
+  Gruppe ist der Termin: wer zugesagt hat oder auf der Warteliste steht, und
+  wer ihn angelegt hat. Bei einer Serie (E13) ist es die Serie: dabei ist, wer
+  bei irgendeinem ihrer Termine zugesagt hat. Eine Serie wie „Jeden Dienstag
+  Kicken“ ist damit die feste Gruppe.
+- **Gruppenchat:** Der Kommentarstrang aus E11 heißt in der App „Gruppenchat“
+  und sieht aus wie ein Chat. Nur die Gruppe liest und schreibt mit, alle
+  anderen sehen nur die Zahl der Nachrichten. Bei einer Serie gehört der Chat
+  der Serie und bleibt über alle Wochen derselbe. Die App fragt alle paar
+  Sekunden nach, solange der Chat offen ist. Ein Echtzeitdienst eines Anbieters
+  wird dafür nicht benutzt (Abschnitt 7).
+- **Löschen und Melden** (E11, Pflicht): Löschen darf, wer geschrieben hat, wer
+  den Termin angelegt hat, und der Admin. Melden geht an jeder Nachricht.
+- **Benachrichtigung:** Bis es Push gibt (Apple-Konto, siehe Roadmap), zeigt
+  die App neue Nachrichten als Zahl am Tab „Meine Termine“ und am Termin. Keine
+  E-Mail je Nachricht, das wäre bei einem lebhaften Chat Spam.
+- **Folgen** (E6) kommt in die App, ohne Anfrage. Ein Tipp auf einen Namen
+  öffnet die Person mit „Folgen“. Folgen sich zwei gegenseitig, zeigt die App
+  sie als „Freunde“. Im Profil stehen „Du folgst“ und „Folgen dir“.
+- **Weiter ausgeschlossen:** Direktnachrichten zwischen zwei Personen, eigene
+  Gruppen mit Verwaltung, Freundschaftsanfragen.
+
+**Begründung:** Der Wunsch hinter „Gruppen“ ist, mit den Leuten zu reden, mit
+denen man spielt, ohne nach WhatsApp zu wechseln. Das leistet der Chat am
+Termin, und bei Serien entsteht die feste Gruppe von selbst. Eigene Gruppen
+bräuchten Verwaltung, Rauswerfen, Austreten und Sichtbarkeitsregeln, lauter
+Gewicht ohne Nutzerdichte (wie beim Freundes-System in E6). Ohne
+Direktnachrichten kann kein Fremder jemanden privat anschreiben, das bleibt der
+Schutz aus E11 und Abschnitt 10.
+
+**Vor dem App Store offen:** Apple verlangt bei Inhalten von Nutzern auch,
+dass man andere Nutzer blockieren kann (steht in der Roadmap unter 1.0). Die
+Datenschutzerklärung muss die Chat-Nachrichten nennen.
+
 ---
 
 ## 4. Technischer Stack
@@ -787,7 +829,7 @@ in [CHANGELOG.md](CHANGELOG.md).
 | E5 Klicks nach außen zählen | Tabelle `outbound_click`, Weiterleitung über eigenen Code |
 | E6 Öffentlich plus Einladungslink | Private Termine nur unter `/e/<slug>`, sonst 404 |
 | E7 Lesen frei, Mitmachen mit Konto | Magic Link, alle Leseseiten ohne Anmeldung |
-| E11 Kommentarstrang | Pro Termin, mit Löschen und Melden |
+| E11 Kommentarstrang | Pro Termin, mit Löschen und Melden. Seit E21 Gruppenchat nur für die Gruppe, bei Serien einer für die Serie |
 | E12 Limit und Warteliste | Automatisches Nachrücken mit Benachrichtigung |
 | E14 Konfliktanzeige statt Sperre | Hinweis beim Anlegen, Sichtbarkeit in beide Richtungen |
 | E15 Profil | Name, Sportarten, Text. Keine Spielstärke, keine Bewertungen |
@@ -853,3 +895,4 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-11-12 | 1.1 erweitert: Serientermine (E13, erster Teil), Ortssuche beim Anlegen, Kalender, Aktivitäten suchen und vorschlagen. |
 | 2026-11-12 | E20: Treffpunkt frei wählen, Termine nur mit Einladungslink in der App. Ideen und Feedback aus der App. |
 | 2026-11-13 | E17 ergänzt: Aushang mit QR-Code auch für Termine, Serien mit fester Adresse. |
+| 2026-11-13 | E21: Der Termin ist die Gruppe. Gruppenchat für die Gruppe, bei Serien über alle Wochen. Folgen in der App, gegenseitig heißt Freunde. Weiter keine Direktnachrichten. |

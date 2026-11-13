@@ -3,7 +3,6 @@ import ActionForm from '@/components/ActionForm'
 import { Card, Empty, Heading } from '@/components/ui'
 import { formatFull, formatRelative, formatShort } from '@/lib/format'
 import {
-  comments,
   counts,
   eventTitle,
   myRsvp,
@@ -12,6 +11,7 @@ import {
   type EventWithPlace,
 } from '@/lib/events'
 import { currentUser } from '@/lib/auth'
+import { canDeleteMessage, chatCount, chatMessages, chatOf, isChatMember, markRead } from '@/lib/chat'
 import {
   cancelEventAction,
   commentAction,
@@ -29,13 +29,21 @@ const field =
 export default async function EventDetail({ event }: { event: EventWithPlace }) {
   const user = await currentUser()
 
-  const [going, people, thread, mine, alsoHere] = await Promise.all([
+  // Gruppenchat (E11, E21): nur wer dazugehoert, liest mit
+  const chat = chatOf(event)
+  const member = await isChatMember(event, user?.id)
+  const [going, people, thread, chatTotal, mine, alsoHere] = await Promise.all([
     counts(event.id),
     participants(event.id),
-    comments(event.id),
+    member ? chatMessages(chat) : Promise.resolve([]),
+    chatCount(chat),
     user ? myRsvp(event.id, user.id) : Promise.resolve(null),
     overlapping(event.place_id, new Date(event.starts_at), event.duration_min, event.id),
   ])
+  if (member && user) await markRead(user.id, chat)
+  const deletable = new Set(
+    (await Promise.all(thread.map(async (c) => ((await canDeleteMessage(event, c, user)) ? c.id : null)))).filter(Boolean),
+  )
 
   const attending = people.filter((p) => p.status === 'in')
   const waiting = people.filter((p) => p.status === 'waiting')
@@ -160,9 +168,21 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
 
           {/* --- Kommentarstrang (KONZEPT.md E11) --- */}
           <Card>
-            <Heading>Absprachen</Heading>
+            <Heading>Gruppenchat</Heading>
+            {chat.kind === 'series' && (
+              <p className="-mt-2 mb-3 text-xs text-muted">Ein Chat für alle Termine der Serie.</p>
+            )}
 
-            {thread.length === 0 ? (
+            {!member ? (
+              <Empty>
+                {chatTotal === 0
+                  ? 'Noch nichts geschrieben.'
+                  : chatTotal === 1
+                    ? 'Eine Nachricht.'
+                    : `${chatTotal} Nachrichten.`}{' '}
+                Wer zusagt, liest und schreibt mit.
+              </Empty>
+            ) : thread.length === 0 ? (
               <Empty>Noch nichts besprochen.</Empty>
             ) : (
               <ul className="space-y-3">
@@ -179,7 +199,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
                       <span className="text-xs text-muted">{formatShort(c.created_at)}</span>
                     </div>
                     <p className="mt-1 text-sm whitespace-pre-line">{c.body}</p>
-                    {((c.user_id && user?.id === c.user_id) || user?.is_admin) && (
+                    {deletable.has(c.id) && (
                       <form action={deleteCommentAction} className="mt-1">
                         <input type="hidden" name="comment_id" value={c.id} />
                         <input type="hidden" name="event_id" value={event.id} />
@@ -193,7 +213,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
               </ul>
             )}
 
-            {user ? (
+            {member ? (
               <ActionForm action={commentAction} className="mt-4 space-y-2">
                 <input type="hidden" name="event_id" value={event.id} />
                 <textarea
@@ -210,14 +230,14 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
                   Absenden
                 </button>
               </ActionForm>
-            ) : (
+            ) : !user ? (
               <p className="mt-4 text-sm text-muted">
                 <Link href="/anmelden" className="underline">
                   Anmelden
                 </Link>{' '}
-                um mitzureden.
+                und zusagen, um mitzureden.
               </p>
-            )}
+            ) : null}
           </Card>
         </div>
 

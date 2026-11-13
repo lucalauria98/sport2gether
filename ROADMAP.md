@@ -149,7 +149,7 @@ das, was Nutzer melden.
 
 ### 1.x — Nach der Beta `Ideen`
 
-Fotos von Orten · Verlässlichkeitssignal ohne Wertung · Laufstrecken und MTB-Routen aus OSM-Relationen · Bezahlplätze pflegen (Oberfläche für Betreiber) · Platzzustand melden ("Netz kaputt") · Dunkelmodus · Wetterhinweis am Termin · **Freiwillige Identitätsprüfung** mit "Verifiziert"-Abzeichen über einen EU-Dienstleister, Ersteller können sie für ihren Termin verlangen · **Freunde** als gegenseitiges Folgen
+Fotos von Orten · Verlässlichkeitssignal ohne Wertung · Laufstrecken und MTB-Routen aus OSM-Relationen · Bezahlplätze pflegen (Oberfläche für Betreiber) · Platzzustand melden ("Netz kaputt") · Dunkelmodus · Wetterhinweis am Termin · **Freiwillige Identitätsprüfung** mit "Verifiziert"-Abzeichen über einen EU-Dienstleister, Ersteller können sie für ihren Termin verlangen · ~~**Freunde** als gegenseitiges Folgen~~ ✅ in der App (E21)
 
 ### 2.0 — Buchungsportal `Vision`
 
@@ -177,7 +177,7 @@ Alles, was noch keiner Version zugeordnet ist. Aufwand grob: **S** Stunden, **M*
 | Identitätsprüfung mit Ausweis, wie bei Tinder | Sicherheitsgefühl, Schutz vor Missbrauch | L | Einschätzung in KONZEPT Abschnitt 10. Vorschlag: freiwillig, Abzeichen, EU-Dienstleister → 1.x |
 | Folgen und Benachrichtigung, wenn eine bestimmte Person zusagt | Man geht hin, wenn Eric hingeht | M | ✅ erledigt in 0.5 |
 | Ausstattung eines Ortes korrigieren, importfest | Falscher Basketballplatz verschwindet und bleibt weg | S | ✅ erledigt in 0.5 |
-| Freundschaften mit Anfrage und Bestätigung | Vertrauter Kreis | M | Idee → 1.x, als gegenseitiges Folgen |
+| Freundschaften mit Anfrage und Bestätigung | Vertrauter Kreis | M | ✅ als gegenseitiges Folgen ohne Anfrage (E21) |
 | Echte OSM-Doppelungen nach OSM zurückmelden | Gibt der Gemeinschaft etwas zurück, in Solingen genau ein Fall | S | Idee |
 | Ort umbenennen durch Nutzer | Selbst gebaute Namen sind manchmal daneben | S | Idee → 0.4 Soll |
 | Platzzustand melden ("Netz kaputt", "gesperrt") | Verlässlichkeit, war in E3 vertagt | M | Idee → 1.x |
@@ -198,7 +198,7 @@ Alles, was noch keiner Version zugeordnet ist. Aufwand grob: **S** Stunden, **M*
 | Kommunale Open Data als zweite Quelle | Amtliche Listen mit Zustand und Betreiber, offen lizenziert. Konkret: offenedaten-koeln.de "Spiel- und Sportplätze Köln", open.nrw Sportstätten je Stadt | M je Stadt, eigenes Format pro Portal | Idee. Lohnt erst, wenn dort Nutzer sind |
 | Community-Karten für Calisthenics (Caliplaces, HowToCalisthenics, Calisthenics-Parks-App) | Beste Abdeckung für Outdoor-Gyms mit Fotos | – | Verworfen als Datenquelle: proprietär, keine offene Lizenz, kein API. Als Vorbild fürs Melden und Fotos brauchbar |
 | Freundes-System | Bewusst weggelassen (E6), erst bei Nutzerdichte | L | Verworfen für 1.0 |
-| Echtzeit-Chat, Direktnachrichten | Bewusst weggelassen (E11) | L | Verworfen für 1.0 |
+| Echtzeit-Chat, Direktnachrichten | Bewusst weggelassen (E11). Gruppenchat am Termin ✅ (E21), Direktnachrichten weiter nicht | L | Verworfen für 1.0 |
 | Zeitfenstersperre auf freien Plätzen | Widerspricht Leitsatz L1 | – | Verworfen |
 | Rollen im Termin ("Torwart gesucht") | Nur bei wenigen Sportarten sinnvoll | M | Verworfen für 1.0 |
 
