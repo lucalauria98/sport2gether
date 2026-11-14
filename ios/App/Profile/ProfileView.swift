@@ -124,6 +124,8 @@ struct ProfileView: View {
             Text("Andere sehen nur deinen Namen, nie deine E-Mail-Adresse.")
         }
 
+        AboutYouSection()
+
         Section {
             Button(role: .destructive) {
                 deleteError = nil
@@ -271,6 +273,64 @@ struct FeedbackView: View {
             error = nil
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Geschlecht und Geburtsjahr, freiwillig (E24). Nur fuer Termine mit
+/// Zielgruppe, etwa "Nur für Frauen, 25 bis 40 Jahre". Andere sehen es nicht.
+private struct AboutYouSection: View {
+    @Environment(Session.self) private var session
+    @State private var gender: String?
+    @State private var birthYear: Int?
+    @State private var loaded = false
+    @State private var error: String?
+
+    private static let genders: [(key: String, label: String)] = [("female", "Frau"), ("male", "Mann"), ("diverse", "Divers")]
+    private static var years: [Int] {
+        let newest = Calendar.current.component(.year, from: .now) - 16
+        return Array(stride(from: newest, through: 1920, by: -1))
+    }
+
+    var body: some View {
+        Section {
+            Picker("Geschlecht", selection: $gender) {
+                Text("Keine Angabe").tag(String?.none)
+                ForEach(Self.genders, id: \.key) { Text($0.label).tag(Optional($0.key)) }
+            }
+            .accessibilityIdentifier("profile.gender")
+            Picker("Geburtsjahr", selection: $birthYear) {
+                Text("Keine Angabe").tag(Int?.none)
+                ForEach(Self.years, id: \.self) { Text(String($0)).tag(Optional($0)) }
+            }
+            .accessibilityIdentifier("profile.birthYear")
+            if let error {
+                Text(error).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Über dich")
+        } footer: {
+            Text("Freiwillig. Nur damit du bei Terminen mitmachen kannst, die für eine bestimmte Gruppe sind, etwa nur für Frauen oder ab 30. Andere sehen es nicht.")
+        }
+        // Sobald das Konto geladen ist, die gespeicherten Angaben zeigen
+        .task(id: session.me?.id) {
+            gender = session.me?.gender
+            birthYear = session.me?.birthYear
+            loaded = session.me != nil
+        }
+        .onChange(of: gender) { _, _ in save() }
+        .onChange(of: birthYear) { _, _ in save() }
+    }
+
+    private func save() {
+        guard loaded, gender != session.me?.gender || birthYear != session.me?.birthYear else { return }
+        Task {
+            do {
+                try await session.updateFacts(gender: gender, birthYear: birthYear)
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }

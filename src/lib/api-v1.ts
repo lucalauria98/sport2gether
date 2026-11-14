@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { accessLabel, activityLabel, featureLabel } from './activities'
+import { accessLabel, activityKeyFromText, activityLabel, categoryLabel, categoryOf, featureLabel } from './activities'
+import { audienceLabel, audienceProblem, personFacts } from './audience'
 import { bearerToken, userFromToken, type User } from './auth'
 import { canManage } from './event-write'
 import { getPlace } from './places'
@@ -88,8 +89,27 @@ export async function readJson(request: Request): Promise<Record<string, unknown
 }
 
 /** So sieht die App das eigene Konto. */
-export function meJson(u: Pick<User, 'id' | 'email' | 'display_name'>) {
-  return { id: u.id, email: u.email, display_name: u.display_name }
+export function meJson(u: Pick<User, 'id' | 'email' | 'display_name' | 'gender' | 'birth_year'>) {
+  return {
+    id: u.id,
+    email: u.email,
+    display_name: u.display_name,
+    // Freiwillig, nur fuer Termine mit Zielgruppe (E24), andere sehen es nicht
+    gender: u.gender ?? null,
+    birth_year: u.birth_year ?? null,
+  }
+}
+
+/** Zielgruppe fuer die App: null ohne Einschraenkung (E24). */
+function audienceJson(ev: EventWithPlace) {
+  const a = { for_genders: ev.for_genders ?? null, min_age: ev.min_age ?? null, max_age: ev.max_age ?? null }
+  const label = audienceLabel(a)
+  return label ? { genders: a.for_genders ?? [], min_age: a.min_age, max_age: a.max_age, label } : null
+}
+
+/** Kategorie eines Termins (E23): gespeichert oder aus der Aktivitaet. */
+function eventCategory(ev: EventWithPlace): string | null {
+  return ev.category ?? categoryOf(activityKeyFromText(ev.activity))
 }
 
 // ---------------------------------------------------------------------------
@@ -104,10 +124,13 @@ export async function eventSummary(e: EventWithPlace) {
     title: eventTitle(e),
     activity: e.activity,
     activity_label: activityLabel(e.activity),
+    category: eventCategory(e),
+    category_label: eventCategory(e) ? categoryLabel(eventCategory(e)!) : null,
     starts_at: isoDate(e.starts_at),
     going: c.going,
     max_participants: e.max_participants,
     status: e.status,
+    audience: audienceJson(e)?.label ?? null,
   }
 }
 
@@ -170,6 +193,17 @@ export async function eventDetail(ev: EventWithPlace, viewer: User | null) {
     custom_title: ev.title,
     activity: ev.activity,
     activity_label: activityLabel(ev.activity),
+    category: eventCategory(ev),
+    category_label: eventCategory(ev) ? categoryLabel(eventCategory(ev)!) : null,
+    // Zielgruppe (E24) und ob ich dazu passe. null: passt, oder nicht angemeldet
+    audience: audienceJson(ev),
+    audience_problem:
+      viewer && audienceJson(ev) && ev.creator_id !== viewer.id
+        ? audienceProblem(
+            { for_genders: ev.for_genders ?? null, min_age: ev.min_age ?? null, max_age: ev.max_age ?? null },
+            await personFacts(viewer.id),
+          )
+        : null,
     starts_at: isoDate(ev.starts_at),
     duration_min: ev.duration_min,
     description: ev.description,

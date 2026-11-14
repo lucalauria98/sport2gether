@@ -136,13 +136,14 @@ gespeichert wird dabei nichts. Abgesagte Termine und „nur mit Link“ fehlen.
 ```json
 {
   "areas": [
-    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5, "sports": [] }
+    { "label": "Zuhause", "lat": 51.17, "lon": 7.01, "radius_km": 5, "sports": [], "categories": [] }
   ]
 }
 ```
 
 Ein Termin gehört dazu, wenn sein Ort im Umkreis `radius_km` einer Gegend
-liegt und, falls `sports` nicht leer ist, seine Aktivität dort steht. Die Regeln der Gegenden stehen bei
+liegt und seine Aktivität in `sports` oder seine Kategorie in `categories`
+steht. Sind beide leer, gehört alles dazu. Die Regeln der Gegenden stehen bei
 `PUT /api/v1/me/areas`. Antwort wie `GET /api/v1/events`, dazu je Termin
 `distance_m` (Entfernung zur nächsten passenden Gegend in Metern), `my_status`
 (angemeldet: `in`, `waiting` oder `null`) und `is_mine`.
@@ -220,6 +221,13 @@ der eigene Stand und die Teilnehmenden dazu.
   `{ "member": true, "series": false, "count": 4, "unread": 1 }`. `member` sagt,
   ob man zur Gruppe gehört (zugesagt, Warteliste oder angelegt), `unread` zählt
   neue Nachrichten anderer seit dem letzten Lesen.
+- `category` und `category_label` (E23): Kategorie des Termins, etwa `essen`
+  und „Kaffee und Essen“. Auch in allen Listen von Terminen.
+- `audience` (E24): `null` oder `{ "genders": ["female"], "min_age": 25,
+  "max_age": 40, "label": "Nur für Frauen, 25 bis 40 Jahre" }`. In Listen nur
+  der Satz als `audience`.
+- `audience_problem` (angemeldet): `null` oder warum man nicht zusagen kann,
+  etwa „Nur für Frauen, 25 bis 40 Jahre.“ oder was im Profil fehlt.
 - `after` (angemeldet, E22): `{ "can_confirm": true, "confirmed": false }`.
   `can_confirm` ist wahr für die Person, die den Termin angelegt hat, nach dem
   Ende, bis 30 Tage danach, nicht bei abgesagten.
@@ -235,10 +243,16 @@ Aktivität eines Termins bleibt trotzdem frei wählbar.
 
 ```json
 {
-  "suggested": [{ "key": "fussball", "label": "Fußball" }],
-  "all": [{ "key": "fussball", "label": "Fußball" }, { "key": "yoga", "label": "Yoga" }]
+  "suggested": [{ "key": "fussball", "label": "Fußball", "category": "sport" }],
+  "all": [{ "key": "fussball", "label": "Fußball", "category": "sport" },
+          { "key": "kaffee", "label": "Kaffee", "category": "essen" }],
+  "categories": [{ "key": "sport", "label": "Sport", "emoji": "⚽" },
+                 { "key": "essen", "label": "Kaffee und Essen", "emoji": "☕" }]
 }
 ```
+
+`categories` (E23) in der Reihenfolge, in der die App sie zeigt. Jede
+Aktivität gehört zu genau einer Kategorie.
 
 ## Anmeldung
 
@@ -284,12 +298,17 @@ wenn er schon ungültig war.
 
 ### `GET /api/v1/me`
 
-Angemeldet. `{ "id": "5e0d…", "email": "anna@example.de", "display_name": "Anna" }`
+Angemeldet. `{ "id": "5e0d…", "email": "anna@example.de", "display_name": "Anna", "gender": null, "birth_year": null }`
+
+`gender` (`female`, `male`, `diverse`) und `birth_year` sind freiwillig und nur
+für Termine mit Zielgruppe da (E24). Andere sehen sie nicht.
 
 ### `PATCH /api/v1/me`
 
-Angemeldet. Eingabe `{ "display_name": "Anna" }`, 2 bis 60 Zeichen. Antwort wie
-`GET /api/v1/me`. Fehler 400 mit `field: "display_name"`.
+Angemeldet. Nur was im Rumpf steht, wird geändert, `null` leert:
+`{ "display_name": "Anna", "gender": "female", "birth_year": 1994 }`. Name 2 bis
+60 Zeichen. Geburtsjahr ab 1920, höchstens 16 Jahre zurück („Die App ist ab 16
+Jahren.“). Antwort wie `GET /api/v1/me`. Fehler 400 mit dem Feld als `field`.
 
 ### `DELETE /api/v1/me`
 
@@ -323,8 +342,10 @@ bleiben unberührt.
 
 - Höchstens 5 Gegenden. `radius_km` 1 bis 50.
 - `lat` und `lon` werden auf zwei Nachkommastellen gerundet (etwa 1 km).
-- `sports` leer heißt alle Sportarten, auch unbekannte wie Bierpong. Sonst nur
-  diese, Schlüssel aus `GET /api/v1/activities`, unbekannte fallen weg.
+- `sports` (Aktivitäten) und `categories` (E23) aus `GET /api/v1/activities`,
+  unbekannte fallen weg. Beide leer heißt alles, auch unbekannte Aktivitäten
+  wie Bierpong. Sonst gehört ein Termin dazu, wenn seine Aktivität oder seine
+  Kategorie ausgewählt ist.
   Bis 2026-11-13 gab es stattdessen `favorites` mit `favorites_radius_km`.
 - `label` bis 40 Zeichen, leer wird „Gegend“.
 - Antwort: die gespeicherten Gegenden, gerundet. Ungültig: 400 mit
@@ -416,6 +437,12 @@ Angemeldet. Dieselben Regeln wie das Formular der Webseite.
   bei jedem dabei. Gleiche Uhrzeit auch über die Zeitumstellung. Nur der erste
   zählt zur Grenze von 10 Terminen am Tag. Ungültig: 400 mit
   `field: "recurrence"`.
+- `category` (freiwillig, E23): Kategorie für eine frei eingetragene
+  Aktivität, sonst leitet der Server sie aus der Aktivität ab. Unbekannt: 400
+  mit `field: "category"`.
+- `for_genders`, `min_age`, `max_age` (freiwillig, E24): Zielgruppe, etwa
+  `["female"]`, 25, 40. Alter 16 bis 99. Alle drei Geschlechter heißt alle.
+  Wer anlegt, muss selbst passen, sonst 400 mit `field: "audience"`.
 - Ältere Form, weiter gültig: `repeat` `"weekly"` oder `"biweekly"`, dazu
   `repeat_days` wie `weekdays`.
 - 201 mit dem neuen Termin. Wer anlegt, ist automatisch dabei.
@@ -443,6 +470,9 @@ alle Zugesagten und Wartenden eine Nachricht.
 Angemeldet. Eingabe optional `{ "message": "Komme 10 Minuten später" }`. Ist
 der Termin voll, landet man auf der Warteliste, `my_status` ist dann
 `waiting`. Abgesagt oder vorbei: 400.
+
+Passt man nicht zur Zielgruppe (E24), kommt 403 mit `field: "audience"` und
+dem Grund. Wer den Termin angelegt hat, passt immer.
 
 ### `POST /api/v1/events/:id/leave`
 

@@ -17,6 +17,8 @@ import { notify } from './notify'
 import { getPlace } from './places'
 import { formatFull } from './format'
 import { parseRecurrence, startSeries, type Recurrence } from './series'
+import { activityKeyFromText, categoryOf, isCategoryKey } from './activities'
+import { audienceProblem, parseAudience, personFacts } from './audience'
 
 /**
  * Termine anlegen und aendern. Webformular und App (/api/v1) laufen beide
@@ -33,6 +35,12 @@ export type EventInput = {
   max_participants: number | null
   min_participants: number | null
   visibility: 'public' | 'link'
+  /** Kategorie (E23), aus der Aktivitaet oder ausdruecklich gewaehlt */
+  category: string | null
+  /** Zielgruppe (E24), leer heisst fuer alle */
+  for_genders: string[] | null
+  min_age: number | null
+  max_age: number | null
 }
 
 /** Fehler mit Feldbezug, damit die App ihn am richtigen Feld zeigen kann. */
@@ -116,6 +124,16 @@ export function parseEventInput(
     }
   }
 
+  // Kategorie: ausdruecklich gewaehlt, sonst aus der Aktivitaet (E23)
+  const chosen = clean(raw.category)
+  if (chosen !== undefined && !isCategoryKey(chosen)) {
+    return { ok: false, error: 'Unbekannte Kategorie.', field: 'category' }
+  }
+  const category = chosen ?? categoryOf(activityKeyFromText(d.activity))
+
+  const audience = parseAudience(raw)
+  if (!audience.ok) return audience
+
   return {
     ok: true,
     data: {
@@ -127,6 +145,8 @@ export function parseEventInput(
       max_participants: d.max_participants ?? null,
       min_participants: d.min_participants ?? null,
       visibility: d.visibility,
+      category,
+      ...audience.audience,
     },
   }
 }
@@ -173,14 +193,21 @@ export async function createEvent(
     if (conflicts.length > 0) return { ok: false, conflicts }
   }
 
+  // Wer anlegt, ist dabei, muss also selbst zur Zielgruppe passen (E24)
+  const ownProblem = audienceProblem(d, await personFacts(user.id))
+  if (ownProblem) {
+    return { ok: false, error: `Du selbst passt nicht zur Zielgruppe: ${ownProblem}`, field: 'audience' }
+  }
+
   const limit = await checkLimit(user, 'event')
   if (limit) return { ok: false, error: limit, status: 429 }
 
   const row = await queryOne<{ id: string }>(
     `insert into event
        (place_id, creator_id, activity, title, description, starts_at, duration_min,
-        max_participants, min_participants, visibility, share_slug)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        max_participants, min_participants, visibility, share_slug,
+        category, for_genders, min_age, max_age)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::text[],$14,$15)
      returning id`,
     [
       place.id,
@@ -194,6 +221,10 @@ export async function createEvent(
       d.min_participants,
       d.visibility,
       newSlug(),
+      d.category,
+      d.for_genders,
+      d.min_age,
+      d.max_age,
     ],
   )
 
@@ -226,6 +257,10 @@ function currentValues(ev: EventWithPlace): Record<string, unknown> {
     max_participants: ev.max_participants,
     min_participants: ev.min_participants,
     visibility: ev.visibility,
+    category: ev.category ?? null,
+    for_genders: ev.for_genders ?? null,
+    min_age: ev.min_age ?? null,
+    max_age: ev.max_age ?? null,
   }
 }
 
@@ -262,7 +297,8 @@ export async function updateEvent(
 
   await exec(
     `update event set activity = $2, title = $3, description = $4, starts_at = $5,
-            duration_min = $6, max_participants = $7, min_participants = $8, visibility = $9
+            duration_min = $6, max_participants = $7, min_participants = $8, visibility = $9,
+            category = $10, for_genders = $11::text[], min_age = $12, max_age = $13
       where id = $1`,
     [
       ev.id,
@@ -274,6 +310,10 @@ export async function updateEvent(
       d.max_participants,
       d.min_participants,
       d.visibility,
+      d.category,
+      d.for_genders,
+      d.min_age,
+      d.max_age,
     ],
   )
 

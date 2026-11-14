@@ -24,6 +24,11 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
     var distanceM: Int? = nil
     /// Nur bei "Meine Termine": neue Nachrichten im Gruppenchat
     var chatUnread: Int = 0
+    /// Kategorie (E23), fuer die Filterleiste
+    var category: String? = nil
+    var categoryLabel: String? = nil
+    /// Zielgruppe als Satz, etwa "Nur für Frauen, 25 bis 40 Jahre" (E24)
+    var audience: String? = nil
 
     var isCancelled: Bool { status == "cancelled" }
 
@@ -36,6 +41,8 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         case isMine = "is_mine"
         case distanceM = "distance_m"
         case chatUnread = "chat_unread"
+        case category, audience
+        case categoryLabel = "category_label"
     }
 
     init(id: String, title: String, activityLabel: String, startsAt: Date, going: Int,
@@ -69,6 +76,9 @@ struct EventListItem: Decodable, Identifiable, Equatable, Sendable {
         isMine = try c.decodeIfPresent(Bool.self, forKey: .isMine)
         distanceM = try c.decodeIfPresent(Int.self, forKey: .distanceM)
         chatUnread = try c.decodeIfPresent(Int.self, forKey: .chatUnread) ?? 0
+        category = try c.decodeIfPresent(String.self, forKey: .category)
+        categoryLabel = try c.decodeIfPresent(String.self, forKey: .categoryLabel)
+        audience = try c.decodeIfPresent(String.self, forKey: .audience)
     }
 }
 

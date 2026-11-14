@@ -335,6 +335,13 @@ struct EventView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+        } else if let problem = event.audienceProblem {
+            // Passt nicht zur Zielgruppe oder es fehlt etwas im Profil (E24)
+            Label(problem, systemImage: "person.crop.circle.badge.exclamationmark")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .accessibilityIdentifier("event.audienceProblem")
         } else {
             VStack(spacing: 6) {
                 Button {
@@ -416,6 +423,11 @@ private struct EventInfoSection: View {
                 Label("Nur mit Einladungslink, nicht auf der Karte", systemImage: "lock")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("event.linkOnly")
+            }
+            // Zielgruppe (E24)
+            if let audience = event.audience {
+                Label(audience.label, systemImage: "person.2.badge.key")
+                    .accessibilityIdentifier("event.audience")
             }
             if event.place.meetpoint == true {
                 // Ein Treffpunkt hat keine eigene Ortsseite mit Ausstattung

@@ -36,6 +36,9 @@ export type User = {
   sports: string[]
   is_admin: boolean
   blocked_at: Date | null
+  /** Freiwillig, nur fuer Termine mit Zielgruppe (E24) */
+  gender?: string | null
+  birth_year?: number | null
 }
 
 function token(): string {

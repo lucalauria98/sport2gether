@@ -1,5 +1,5 @@
 import { exec, query } from './db'
-import { activityKeyFromText, isActivityKey } from './activities'
+import { activityKeyFromText, categoryOf, isActivityKey, isCategoryKey } from './activities'
 import { upcomingInBBox, type EventWithPlace } from './events'
 
 /**
@@ -20,8 +20,10 @@ export type Area = {
   lat: number
   lon: number
   radius_km: number
-  /** Leer: alle Sportarten. Sonst nur diese (Schluessel aus activities.ts). */
+  /** Ausgewaehlte Aktivitaeten (Schluessel aus activities.ts) */
   sports: string[]
+  /** Ausgewaehlte Kategorien (E23). Beides leer: alles. */
+  categories: string[]
 }
 
 export const MAX_AREAS = 5
@@ -52,7 +54,10 @@ export function parseAreas(raw: unknown): { ok: true; areas: Area[] } | { ok: fa
     const r = radius(a.radius_km)
     if (r === null) return { ok: false, error: `Der Umkreis muss zwischen 1 und ${MAX_RADIUS_KM} km liegen.` }
     const sports = Array.isArray(a.sports)
-      ? [...new Set(a.sports.map(String).filter(isActivityKey))].slice(0, 30)
+      ? [...new Set(a.sports.map(String).filter(isActivityKey))].slice(0, 60)
+      : []
+    const categories = Array.isArray(a.categories)
+      ? [...new Set(a.categories.map(String).filter(isCategoryKey))]
       : []
     areas.push({
       label: String(a.label ?? '').trim().slice(0, 40) || 'Gegend',
@@ -60,6 +65,7 @@ export function parseAreas(raw: unknown): { ok: true; areas: Area[] } | { ok: fa
       lon: roundCoord(lon),
       radius_km: r,
       sports,
+      categories,
     })
   }
   return { ok: true, areas }
@@ -75,19 +81,29 @@ export function distanceM(lat1: number, lon1: number, lat2: number, lon2: number
   return 2 * 6371000 * Math.asin(Math.sqrt(h))
 }
 
+/** Passt der Termin zur Auswahl der Gegend? Nichts gewaehlt heisst alles. */
+export function matchesInterests(
+  area: Pick<Area, 'sports' | 'categories'>,
+  ev: { activityKey: string | null; category: string | null },
+): boolean {
+  if (area.sports.length === 0 && area.categories.length === 0) return true
+  if (ev.activityKey !== null && area.sports.includes(ev.activityKey)) return true
+  return ev.category !== null && area.categories.includes(ev.category)
+}
+
 /**
  * Entfernung zum Punkt der Gegend, wenn der Termin in sie faellt, sonst null.
- * Unbekannte Aktivitaeten (Bierpong) zaehlen nur, wenn alle Sportarten
- * gewaehlt sind.
+ * Unbekannte Aktivitaeten (Bierpong) zaehlen ueber ihre Kategorie, ohne
+ * Kategorie nur, wenn alles gewaehlt ist.
  */
 export function distanceIfInArea(
   area: Area,
-  ev: { lat: number; lon: number; activityKey: string | null },
+  ev: { lat: number; lon: number; activityKey: string | null; category?: string | null },
 ): number | null {
   const d = distanceM(area.lat, area.lon, ev.lat, ev.lon)
   if (d > area.radius_km * 1000) return null
-  if (area.sports.length === 0) return d
-  return ev.activityKey !== null && area.sports.includes(ev.activityKey) ? d : null
+  const category = ev.category ?? categoryOf(ev.activityKey)
+  return matchesInterests(area, { activityKey: ev.activityKey, category }) ? d : null
 }
 
 /** Rechteck um alle Gegenden, mit dem jeweils groessten Umkreis. */
@@ -118,7 +134,12 @@ export async function eventsInAreas(
   const candidates = await upcomingInBBox(box.south, box.north, box.west, box.east)
   const result: (EventWithPlace & { distance_m: number })[] = []
   for (const ev of candidates) {
-    const where = { lat: ev.place_lat, lon: ev.place_lon, activityKey: activityKeyFromText(ev.activity) }
+    const where = {
+      lat: ev.place_lat,
+      lon: ev.place_lon,
+      activityKey: activityKeyFromText(ev.activity),
+      category: ev.category ?? null,
+    }
     let best: number | null = null
     for (const a of areas) {
       const d = distanceIfInArea(a, where)
@@ -139,9 +160,9 @@ export async function saveAppAreas(userId: string, areas: Area[]): Promise<void>
   await exec(`delete from subscription where user_id = $1 and origin = 'app'`, [userId])
   for (const a of areas) {
     await exec(
-      `insert into subscription (user_id, lat, lon, radius_m, activities, label, origin)
-       values ($1, $2, $3, $4, $5::text[], $6, 'app')`,
-      [userId, a.lat, a.lon, a.radius_km * 1000, a.sports, a.label],
+      `insert into subscription (user_id, lat, lon, radius_m, activities, categories, label, origin)
+       values ($1, $2, $3, $4, $5::text[], $6::text[], $7, 'app')`,
+      [userId, a.lat, a.lon, a.radius_km * 1000, a.sports, a.categories, a.label],
     )
   }
 }
@@ -154,8 +175,9 @@ export async function loadAppAreas(userId: string): Promise<Area[]> {
     lon: number
     radius_m: number
     activities: string[]
+    categories: string[]
   }>(
-    `select label, lat, lon, radius_m, activities from subscription
+    `select label, lat, lon, radius_m, activities, categories from subscription
       where user_id = $1 and origin = 'app' order by created_at, cardinality(activities)`,
     [userId],
   )
@@ -165,7 +187,14 @@ export async function loadAppAreas(userId: string): Promise<Area[]> {
     // Aeltere Daten haben je Gegend ein zweites Abo fuer Lieblingssportarten,
     // das faellt weg (die Zeile ohne Sportarten kommt zuerst)
     if (areas.some((a) => a.label === label && a.lat === r.lat && a.lon === r.lon)) continue
-    areas.push({ label, lat: r.lat, lon: r.lon, radius_km: Math.round(r.radius_m / 1000), sports: r.activities })
+    areas.push({
+      label,
+      lat: r.lat,
+      lon: r.lon,
+      radius_km: Math.round(r.radius_m / 1000),
+      sports: r.activities,
+      categories: r.categories ?? [],
+    })
   }
   return areas
 }

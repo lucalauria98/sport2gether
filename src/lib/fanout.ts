@@ -3,7 +3,7 @@ import { getEvent, eventTitle } from './events'
 import { followerIds } from './follows'
 import { notify } from './notify'
 import { subscribersForEvent } from './subscriptions'
-import { activityKeyFromText } from './activities'
+import { activityKeyFromText, categoryOf } from './activities'
 import { formatShort } from './format'
 
 /**
@@ -26,6 +26,7 @@ export async function fanOutNewEvent(eventId: string): Promise<number> {
     lat: ev.place_lat,
     lon: ev.place_lon,
     activityKey: activityKeyFromText(ev.activity),
+    category: ev.category ?? categoryOf(activityKeyFromText(ev.activity)),
     exclude: ev.creator_id,
   })
   const fans = await followerIds(ev.creator_id)

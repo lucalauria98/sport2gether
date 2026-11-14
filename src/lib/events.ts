@@ -23,6 +23,12 @@ export type EventRow = {
   /** Teil einer Serie (E13), sonst leer */
   series_id: string | null
   series_index: number | null
+  /** Kategorie (E23), leer bei aelteren Terminen */
+  category?: string | null
+  /** Zielgruppe (E24), leer heisst fuer alle */
+  for_genders?: string[] | null
+  min_age?: number | null
+  max_age?: number | null
 }
 
 export type EventWithPlace = EventRow & {

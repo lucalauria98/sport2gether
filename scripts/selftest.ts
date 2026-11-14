@@ -1097,6 +1097,78 @@ const utePerson = await pe.personJson(ute, null)
 check('Person: Mitglied seit und Treffen', [typeof utePerson?.trust?.member_since, utePerson?.trust?.meetings], ['string', 1])
 check('Export: vergebene Abzeichen', ((await acct.exportUserData(ute))?.abzeichen_vergeben as unknown[]).length, 1)
 
+// --- Freizeit statt nur Sport (E23) und Zielgruppe (E24) -------------------
+
+console.log('\nKategorien')
+const acts = await import('../src/lib/activities.ts')
+check('Schluessel der Aktivitaeten sind einmalig', new Set(acts.ACTIVITIES.map((a) => a.key)).size, acts.ACTIVITIES.length)
+check('Jede Aktivitaet hat eine bekannte Kategorie', acts.ACTIVITIES.every((a) => acts.isCategoryKey(a.category)), true)
+check('Kategorien', [acts.categoryOf('kaffee'), acts.categoryOf('fussball'), acts.categoryOf('walking'), acts.categoryOf('gebet'), acts.categoryOf(null)],
+  ['essen', 'sport', 'draussen', 'glaube', null])
+check('Kaffee als Freitext', acts.activityKeyFromText('Kaffee'), 'kaffee')
+const [fee, max] = await Promise.all([makeUser('Fee'), makeUser('Max')])
+const feeU = { id: fee, is_admin: false }
+const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
+const coffee = await ew.createEvent(feeU, mpId, { ...base, activity: 'Kaffee', starts_at: soon(5) }, true)
+check('Kaffee bekommt die Kategorie Kaffee und Essen', coffee.ok ? (await ev.getEvent(coffee.id))?.category : null, 'essen')
+const beerpong = await ew.createEvent(feeU, mpId, { ...base, activity: 'Bierpong', category: 'spiele', starts_at: soon(6) }, true)
+check('Freitext mit gewaehlter Kategorie', beerpong.ok ? (await ev.getEvent(beerpong.id))?.category : null, 'spiele')
+check('Unbekannte Kategorie', await ew.createEvent(feeU, mpId, { ...base, activity: 'Bierpong', category: 'quatsch', starts_at: soon(6) }, true),
+  { ok: false, error: 'Unbekannte Kategorie.', field: 'category' })
+const onlyCoffee = { ...h, sports: [], categories: ['essen'] }
+const feed = async (a: typeof h) => (await ar.eventsInAreas([a])).map((e) => e.id)
+const coffeeFeed = await feed(onlyCoffee)
+check('Gegend nur Kaffee und Essen: Kaffee drin, Bierpong nicht', [coffee.ok && coffeeFeed.includes(coffee.id), beerpong.ok && coffeeFeed.includes(beerpong.id)], [true, false])
+const gamesAndBall = await feed({ ...h, sports: ['fussball'], categories: ['spiele'] })
+check('Gegend Spiele plus Fussball: Bierpong ueber die Kategorie', beerpong.ok && gamesAndBall.includes(beerpong.id), true)
+check('API: Kategorie im Termin', coffee.ok ? (await api.eventDetail((await ev.getEvent(coffee.id))!, null)).category_label : null, 'Kaffee und Essen')
+await ar.saveAppAreas(max, [onlyCoffee])
+check('Gegend mit Kategorien zurueck in ihrer Form', (await ar.loadAppAreas(max))[0]?.categories, ['essen'])
+const subsLib = await import('../src/lib/subscriptions.ts')
+const near0 = { place_id: '00000000-0000-4000-8000-000000000000', lat: h.lat, lon: h.lon, exclude: fee }
+check('Nachricht nur bei passender Kategorie',
+  [(await subsLib.subscribersForEvent({ ...near0, activityKey: 'kaffee', category: 'essen' })).includes(max),
+   (await subsLib.subscribersForEvent({ ...near0, activityKey: 'fussball', category: 'sport' })).includes(max)], [true, false])
+await ar.saveAppAreas(max, [])
+
+console.log('\nZielgruppe')
+const au = await import('../src/lib/audience.ts')
+check('Alle drei Geschlechter heisst alle', au.parseAudience({ for_genders: ['male', 'female', 'diverse'] }), { ok: true, audience: { for_genders: null, min_age: null, max_age: null } })
+check('Nur Frauen und divers', au.parseAudience({ for_genders: ['diverse', 'female'] }), { ok: true, audience: { for_genders: ['female', 'diverse'], min_age: null, max_age: null } })
+check('Alter: von groesser als bis', au.parseAudience({ min_age: 40, max_age: 25 }).ok, false)
+check('Alter unter 16', au.parseAudience({ min_age: 12 }).ok, false)
+check('Beschriftungen', [
+  au.audienceLabel({ for_genders: ['female'], min_age: 25, max_age: 40 }),
+  au.audienceLabel({ for_genders: ['female', 'diverse'], min_age: null, max_age: null }),
+  au.audienceLabel({ for_genders: null, min_age: 30, max_age: null }),
+  au.audienceLabel({ for_genders: null, min_age: null, max_age: null }),
+], ['Nur für Frauen, 25 bis 40 Jahre', 'Nur für Frauen und diverse Menschen', 'Ab 30 Jahren', null])
+const thisYear = new Date().getFullYear()
+check('Geburtsjahr: unter 16 geht nicht', au.parseBirthYear(thisYear - 10), { ok: false, error: 'Die App ist ab 16 Jahren.' })
+check('Geburtsjahr: 1990', au.parseBirthYear(1990), { ok: true, value: 1990 })
+const womenOnly = { ...base, activity: 'Kaffee', for_genders: ['female'], min_age: 25, max_age: 40, starts_at: soon(7) }
+const noGender = await ew.createEvent(feeU, mpId, womenOnly, true)
+check('Anlegen ohne eigene Angaben: Hinweis aufs Profil', !noGender.ok && 'field' in noGender ? noGender.field : null, 'audience')
+await exec(`update app_user set gender = 'female', birth_year = $2 where id = $1`, [fee, thisYear - 30])
+const ladies = await ew.createEvent(feeU, mpId, { ...womenOnly, starts_at: soon(7) }, true, { freq: 'weekly' })
+check('Frau, 30: legt den Termin an', ladies.ok, true)
+const ladiesEv = (await ev.getEvent(ladies.ok ? ladies.id : ''))!
+check('Mann ohne Angabe: Hinweis aufs Profil', (await au.joinProblem(ladiesEv, max))?.includes('Geschlecht'), true)
+await exec(`update app_user set gender = 'male', birth_year = $2 where id = $1`, [max, thisYear - 30])
+check('Mann: passt nicht', await au.joinProblem(ladiesEv, max), 'Nur für Frauen, 25 bis 40 Jahre.')
+await exec(`update app_user set gender = 'female', birth_year = $2 where id = $1`, [max, thisYear - 50])
+check('Frau, 50: passt nicht', await au.joinProblem(ladiesEv, max), 'Nur für Frauen, 25 bis 40 Jahre.')
+await exec(`update app_user set birth_year = $2 where id = $1`, [max, thisYear - 26])
+check('Frau, 26: passt', await au.joinProblem(ladiesEv, max), null)
+check('Wer angelegt hat, passt immer', await au.joinProblem(ladiesEv, fee), null)
+check('Serie uebernimmt Zielgruppe und Kategorie',
+  (await query<{ for_genders: string[]; min_age: number; category: string }>('select for_genders, min_age, category from event where series_id = $1 order by series_index', [ladiesEv.series_id]))
+    .map((r) => [r.for_genders, r.min_age, r.category]),
+  [[['female'], 25, 'essen'], [['female'], 25, 'essen']])
+const ladiesForMax = await api.eventDetail(ladiesEv, { id: max, is_admin: false } as never)
+check('API: Zielgruppe und ob ich passe', [ladiesForMax.audience?.label, ladiesForMax.audience_problem], ['Nur für Frauen, 25 bis 40 Jahre', null])
+check('Liste: Zielgruppe als Satz', (await api.eventSummary(ladiesEv)).audience, 'Nur für Frauen, 25 bis 40 Jahre')
+
 console.log('\nFeedback')
 await exec(`insert into feedback (user_id, text) values ($1, 'Dunkelmodus bitte')`, [mia])
 for (let i = 0; i < 9; i++) await exec(`insert into feedback (user_id, text) values ($1, 'mehr')`, [mia])

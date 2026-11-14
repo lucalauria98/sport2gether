@@ -331,9 +331,9 @@ private struct PlaceSearchResults: View {
                         .accessibilityIdentifier("search.address")
                     }
                 } header: {
-                    Text("Adresse als Treffpunkt")
+                    Text("Orte und Adressen als Treffpunkt")
                 } footer: {
-                    Text("Für Treffen abseits der Sportplätze, auf einer Wiese oder bei jemandem zu Hause.")
+                    Text("Café, Gemeindehaus, Park, eine Wiese oder bei jemandem zu Hause.")
                 }
             }
         }

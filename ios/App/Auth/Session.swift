@@ -5,10 +5,31 @@ struct Me: Decodable, Equatable, Sendable {
     let id: String
     let email: String
     let displayName: String
+    /// Freiwillig, nur fuer Termine mit Zielgruppe (E24): female, male, diverse
+    var gender: String? = nil
+    var birthYear: Int? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, email
+        case id, email, gender
         case displayName = "display_name"
+        case birthYear = "birth_year"
+    }
+}
+
+/// PATCH /api/v1/me fuer Geschlecht und Geburtsjahr. null leert.
+struct PersonFactsBody: Encodable, Sendable {
+    let gender: String?
+    let birthYear: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case gender
+        case birthYear = "birth_year"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(gender, forKey: .gender)
+        try c.encode(birthYear, forKey: .birthYear)
     }
 }
 
@@ -88,6 +109,12 @@ final class Session {
 
     func rename(_ name: String) async throws {
         me = try await client.patch("/api/v1/me", body: ["display_name": name])
+        changes += 1
+    }
+
+    /// Angaben fuer Termine mit Zielgruppe (E24). Andere sehen sie nicht.
+    func updateFacts(gender: String?, birthYear: Int?) async throws {
+        me = try await client.patch("/api/v1/me", body: PersonFactsBody(gender: gender, birthYear: birthYear))
         changes += 1
     }
 

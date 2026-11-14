@@ -21,9 +21,10 @@ struct AreaEditor: View {
     @State private var place: FoundPlace?
     @State private var postalCode = ""
     @State private var radiusKm = 5
-    /// Nur bestimmte Sportarten statt aller
+    /// Nur bestimmte Kategorien oder Aktivitaeten statt allem
     @State private var onlySome = false
     @State private var sports: [Activity] = []
+    @State private var categories: [ActivityCategory] = []
     @State private var searching = false
     @State private var error: String?
     @State private var confirmDelete = false
@@ -157,21 +158,21 @@ struct AreaEditor: View {
         }
     }
 
-    /// Alle Sportarten oder nur bestimmte, etwa nur Fussball und Tennis
+    /// Alles oder nur bestimmte Kategorien und Aktivitaeten (E23)
     private var sportsSection: some View {
         Section {
-            Picker("Sportarten", selection: $onlySome.animation()) {
-                Text("Alle Sportarten").tag(false)
+            Picker("Was", selection: $onlySome.animation()) {
+                Text("Alles").tag(false)
                 Text("Nur bestimmte").tag(true)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("area.sportsMode")
             if onlySome {
                 NavigationLink {
-                    SportsPicker(selection: $sports)
+                    SportsPicker(selection: $sports, categorySelection: $categories)
                 } label: {
-                    LabeledContent("Welche",
-                                   value: sports.isEmpty ? "Noch keine" : sports.map(\.label).formatted(.list(type: .and)))
+                    let chosen = categories.map(\.label) + sports.map(\.label)
+                    LabeledContent("Welche", value: chosen.isEmpty ? "Noch nichts" : chosen.formatted(.list(type: .and)))
                 }
                 .accessibilityIdentifier("area.sports")
             }
@@ -179,8 +180,8 @@ struct AreaEditor: View {
             Text("Was willst du sehen?")
         } footer: {
             Text(onlySome
-                 ? "Auf der Startseite und in Nachrichten nur diese Sportarten. Ohne Auswahl bleibt es bei allen."
-                 : "Alles, was in deinem Umkreis los ist.")
+                 ? "Auf der Startseite und in Nachrichten nur das, etwa „Kaffee und Essen“ oder nur Fußball. Ohne Auswahl bleibt es bei allem."
+                 : "Alles, was in deinem Umkreis los ist: Sport, Kaffee, Spiele, Kultur und mehr.")
         }
     }
 
@@ -207,7 +208,8 @@ struct AreaEditor: View {
             place = FoundPlace(name: area.label, lat: area.lat, lon: area.lon)
             radiusKm = area.radiusKm
             sports = area.sports
-            onlySome = !area.sports.isEmpty
+            categories = area.categories
+            onlySome = !area.everything
         }
     }
 
@@ -237,7 +239,8 @@ struct AreaEditor: View {
         var area = Area(
             label: label.trimmingCharacters(in: .whitespaces).isEmpty ? place.name : label.trimmingCharacters(in: .whitespaces),
             lat: place.lat, lon: place.lon, radiusKm: radiusKm,
-            sports: onlySome ? sports : []
+            sports: onlySome ? sports : [],
+            categories: onlySome ? categories : []
         )
         if case .edit(let existing) = mode { area.id = existing.id }
         store.save(area)
@@ -249,8 +252,11 @@ struct AreaEditor: View {
 /// etwas, laesst es sich vorschlagen (KONZEPT.md E4: zentral ergaenzt).
 struct SportsPicker: View {
     @Binding var selection: [Activity]
+    /// Ganze Kategorien (E23), etwa "Kaffee und Essen"
+    var categorySelection: Binding<[ActivityCategory]>? = nil
     var client: APIClient = .shared
     @State private var all: [Activity] = []
+    @State private var categories: [ActivityCategory] = []
     @State private var error: String?
     @State private var query = ""
     @State private var suggested: String?
@@ -284,34 +290,65 @@ struct SportsPicker: View {
                     Text("Die Liste ist fest, damit „Fußball“ und „Fussball“ nicht zwei Sportarten sind. Im Termin selbst kannst du jede Aktivität eintragen.")
                 }
             }
-            ForEach(found, id: \.self) { activity in
-                Button {
-                    toggle(activity)
-                } label: {
-                    HStack {
-                        Text(activity.label)
-                        Spacer()
-                        if selection.contains(activity) {
-                            Image(systemName: "checkmark").foregroundStyle(.orange)
+            if categories.isEmpty || !trimmed.isEmpty {
+                ForEach(found, id: \.self) { activityRow($0) }
+            } else {
+                // Je Kategorie: alles daraus, oder einzelne Aktivitaeten
+                ForEach(categories) { category in
+                    Section(category.title) {
+                        if let categorySelection {
+                            let whole = categorySelection.wrappedValue.contains(category)
+                            Button {
+                                if whole { categorySelection.wrappedValue.removeAll { $0 == category } }
+                                else { categorySelection.wrappedValue.append(category) }
+                            } label: {
+                                HStack {
+                                    Text("Alles aus \(category.label)").bold()
+                                    Spacer()
+                                    if whole { Image(systemName: "checkmark").foregroundStyle(.orange) }
+                                }
+                            }
+                            .tint(.primary)
+                            .accessibilityIdentifier("interest.cat.\(category.key)")
+                            if !whole {
+                                ForEach(found.filter { $0.category == category.key }, id: \.self) { activityRow($0) }
+                            }
+                        } else {
+                            ForEach(found.filter { $0.category == category.key }, id: \.self) { activityRow($0) }
                         }
                     }
                 }
-                .tint(.primary)
-                .accessibilityIdentifier("sport.\(activity.key)")
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Sportart suchen")
-        .navigationTitle("Sportarten")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Aktivität suchen")
+        .navigationTitle("Was interessiert dich?")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard all.isEmpty else { return }
             do {
                 let response: ActivitiesResponse = try await client.get("/api/v1/activities")
                 all = response.all
+                categories = response.categories ?? []
             } catch {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private func activityRow(_ activity: Activity) -> some View {
+        Button {
+            toggle(activity)
+        } label: {
+            HStack {
+                Text(activity.label)
+                Spacer()
+                if selection.contains(activity) {
+                    Image(systemName: "checkmark").foregroundStyle(.orange)
+                }
+            }
+        }
+        .tint(.primary)
+        .accessibilityIdentifier("sport.\(activity.key)")
     }
 
     private func toggle(_ activity: Activity) {

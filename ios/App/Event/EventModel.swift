@@ -53,6 +53,21 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let name: String
     }
 
+    /// Zielgruppe (E24): fuer wen der Termin ist
+    struct Audience: Decodable, Equatable, Sendable {
+        let genders: [String]
+        let minAge: Int?
+        let maxAge: Int?
+        /// "Nur für Frauen, 25 bis 40 Jahre"
+        let label: String
+
+        enum CodingKeys: String, CodingKey {
+            case genders, label
+            case minAge = "min_age"
+            case maxAge = "max_age"
+        }
+    }
+
     /// Nach dem Termin (E22): darf ich bestaetigen, wer da war, und ist es schon passiert?
     struct After: Decodable, Equatable, Sendable {
         let canConfirm: Bool
@@ -117,6 +132,12 @@ struct EventDetail: Decodable, Equatable, Sendable {
     var series: Series? = nil
     var chat: Chat? = nil
     var after: After? = nil
+    /// Kategorie (E23)
+    var category: String? = nil
+    var categoryLabel: String? = nil
+    var audience: Audience? = nil
+    /// Warum ich nicht zusagen kann, etwa "Nur für Frauen." oder was im Profil fehlt
+    var audienceProblem: String? = nil
     var visibility: String?
     /// Pfad auf der Webseite zum Teilen, bei "nur mit Link" geheim
     var sharePath: String? = nil
@@ -142,7 +163,9 @@ struct EventDetail: Decodable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, activity, description, place, creator, going, waiting, status, ended, participants, series, chat, after
+        case id, title, activity, description, place, creator, going, waiting, status, ended, participants, series, chat, after, category, audience
+        case categoryLabel = "category_label"
+        case audienceProblem = "audience_problem"
         case customTitle = "custom_title"
         case activityLabel = "activity_label"
         case startsAt = "starts_at"

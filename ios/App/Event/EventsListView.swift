@@ -114,6 +114,12 @@ struct EventListRow: View {
                         .lineLimit(1)
                     ForEach(EventBadge.badges(for: event), id: \.self) { $0.view }
                 }
+                if let audience = event.audience {
+                    Text(audience)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 if event.chatUnread > 0 {
                     Label(event.chatUnread == 1 ? "1 neue Nachricht" : "\(event.chatUnread) neue Nachrichten",
                           systemImage: "bubble.left.fill")

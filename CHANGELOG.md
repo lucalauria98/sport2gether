@@ -7,6 +7,20 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Freizeit statt nur Sport (E23)**: Neben Sport gibt es jetzt Kaffee und
+  Essen, Spiele, Kultur und Ausgehen, Draußen, Glaube, Sprachen und Lernen,
+  Kreativ und Musik sowie Familie und Kinder, mit neuen Aktivitäten wie Kaffee,
+  Brettspiele, Kino, Gebet und Andacht, Sprachtausch oder Gassi gehen. Beim
+  Anlegen sind die Aktivitäten nach Kategorien sortiert, eine eigene Aktivität
+  bekommt ihre Art. Je Gegend wählt man „Alles“ oder nur bestimmte Kategorien
+  und Aktivitäten, auf der Startseite filtert eine Leiste nach Kategorie. Beim
+  Anlegen findet die Suche auch Cafés, Gemeindehäuser und andere Orte über
+  Apple Karten und macht daraus einen Treffpunkt.
+- **Zielgruppe nach Geschlecht und Alter (E24)**: Unter „Für wen?“ lässt sich
+  ein Termin auf Frauen, Männer oder divers und auf ein Alter beschränken,
+  etwa „Nur für Frauen, 25 bis 40 Jahre“. Geschlecht und Geburtsjahr gibt man
+  freiwillig im Profil unter „Über dich“ an, andere sehen sie nicht. Wer nicht
+  passt, sieht den Termin, kann aber nicht zusagen und erfährt warum.
 - **Vertrauen nach dem Prinzip Kleinanzeigen (E22)**: Bei jeder Person steht
   „Mitglied seit“. Nach einem Termin hakt die Person, die ihn angelegt hat,
   unter „Wer war da?“ ab, wer gekommen ist. Daraus entstehen im Profil

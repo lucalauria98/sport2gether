@@ -11,6 +11,7 @@ import {
   type EventWithPlace,
 } from '@/lib/events'
 import { currentUser } from '@/lib/auth'
+import { audienceLabel } from '@/lib/audience'
 import { canDeleteMessage, chatCount, chatMessages, chatOf, isChatMember, markRead } from '@/lib/chat'
 import {
   cancelEventAction,
@@ -48,6 +49,12 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
   const attending = people.filter((p) => p.status === 'in')
   const waiting = people.filter((p) => p.status === 'waiting')
 
+  // Zielgruppe (E24)
+  const audience = audienceLabel({
+    for_genders: event.for_genders ?? null,
+    min_age: event.min_age ?? null,
+    max_age: event.max_age ?? null,
+  })
   const cancelled = event.status === 'cancelled'
   const past = new Date(event.starts_at).getTime() < Date.now() - event.duration_min * 60_000
   const isCreator = user?.id === event.creator_id
@@ -75,6 +82,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
           {formatFull(event.starts_at)} · {event.duration_min} Minuten
           {!past && !cancelled && <span className="ml-1">({formatRelative(event.starts_at)})</span>}
         </p>
+        {audience && <p className="mt-1 text-sm font-medium">{audience}</p>}
         <p className="mt-1 text-sm text-muted">
           {event.activity} · angelegt von{' '}
           {event.creator_id ? (

@@ -10,21 +10,25 @@ struct Area: Codable, Identifiable, Equatable, Sendable {
     var lat: Double
     var lon: Double
     var radiusKm: Int
-    /// Leer heisst: alle Sportarten
+    /// Ausgewaehlte Aktivitaeten
     var sports: [Activity] = []
+    /// Ausgewaehlte Kategorien (E23). Beides leer heisst: alles.
+    var categories: [ActivityCategory] = []
 
     static let radii = [1, 2, 5, 10, 20, 50]
 
-    init(label: String, lat: Double, lon: Double, radiusKm: Int, sports: [Activity] = []) {
+    init(label: String, lat: Double, lon: Double, radiusKm: Int,
+         sports: [Activity] = [], categories: [ActivityCategory] = []) {
         self.label = label
         self.lat = Self.round(lat)
         self.lon = Self.round(lon)
         self.radiusKm = radiusKm
         self.sports = sports
+        self.categories = categories
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, label, lat, lon, radiusKm, sports
+        case id, label, lat, lon, radiusKm, sports, categories
     }
 
     /// Aeltere gespeicherte Gegenden haben noch keine Sportarten, die
@@ -37,17 +41,20 @@ struct Area: Codable, Identifiable, Equatable, Sendable {
         lon = try c.decode(Double.self, forKey: .lon)
         radiusKm = try c.decode(Int.self, forKey: .radiusKm)
         sports = try c.decodeIfPresent([Activity].self, forKey: .sports) ?? []
+        categories = try c.decodeIfPresent([ActivityCategory].self, forKey: .categories) ?? []
     }
 
     static func round(_ x: Double) -> Double { (x * 100).rounded() / 100 }
 
-    var allSports: Bool { sports.isEmpty }
+    /// Nichts ausgewaehlt: alles, was in der Gegend los ist
+    var everything: Bool { sports.isEmpty && categories.isEmpty }
 
     var center: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
 
-    /// "5 km, alle Sportarten" oder "5 km, Fußball und Tennis"
+    /// "5 km, alles" oder "5 km, Kaffee und Essen und Fußball"
     var summary: String {
-        "\(radiusKm) km, \(allSports ? "alle Sportarten" : sports.map(\.label).formatted(.list(type: .and)))"
+        let chosen = categories.map(\.label) + sports.map(\.label)
+        return "\(radiusKm) km, \(everything ? "alles" : chosen.formatted(.list(type: .and)))"
     }
 
     /// Kartenausschnitt, der den ganzen Umkreis zeigt. Hoechstens 0,9 Grad,
@@ -64,8 +71,9 @@ struct AreaPayload: Encodable, Equatable {
     let lat: Double
     let lon: Double
     let radiusKm: Int
-    /// Leer: alle Sportarten
+    /// Beides leer: alles
     let sports: [String]
+    let categories: [String]
 
     init(_ area: Area) {
         label = area.label
@@ -73,10 +81,11 @@ struct AreaPayload: Encodable, Equatable {
         lon = area.lon
         radiusKm = area.radiusKm
         sports = area.sports.map(\.key)
+        categories = area.categories.map(\.key)
     }
 
     enum CodingKeys: String, CodingKey {
-        case label, lat, lon, sports
+        case label, lat, lon, sports, categories
         case radiusKm = "radius_km"
     }
 }

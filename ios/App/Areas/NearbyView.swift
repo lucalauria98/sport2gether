@@ -10,6 +10,8 @@ struct NearbyView: View {
     @State private var model = NearbyModel()
     @State private var showMap = false
     @State private var selectedID: UUID?
+    /// Filter nach Kategorie (E23), nil heisst alles
+    @State private var filter: String?
 
     /// Bei mehreren Gegenden die gewaehlte, sonst die einzige.
     private var selected: Area? {
@@ -96,7 +98,21 @@ struct NearbyView: View {
                     }
                 }
             case .loaded(let days):
-                ForEach(days) { day in
+                let chips = CategoryChip.from(days)
+                if chips.count > 1 {
+                    Section {
+                        CategoryFilterBar(chips: chips, selected: $filter)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                let shown = CategoryChip.filter(days, by: filter)
+                if shown.isEmpty {
+                    Section {
+                        Text("Dazu ist gerade nichts geplant.").foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(shown) { day in
                     Section(day.title()) {
                         ForEach(day.events) { event in
                             NavigationLink(value: Route.event(event.id)) { EventListRow(event: event) }
@@ -168,5 +184,69 @@ private struct AreaTabs: View {
             }
             .padding(.vertical, 4)
         }
+    }
+}
+
+/// Eine Kategorie in der Filterleiste, aus den geladenen Terminen (E23).
+struct CategoryChip: Identifiable, Equatable {
+    let key: String
+    let label: String
+    let count: Int
+    var id: String { key }
+
+    /// Kategorien in der Reihenfolge, in der sie zuerst vorkommen, mit Anzahl
+    static func from(_ days: [EventDay]) -> [CategoryChip] {
+        var order: [String] = []
+        var labels: [String: String] = [:]
+        var counts: [String: Int] = [:]
+        for event in days.flatMap(\.events) {
+            guard let key = event.category else { continue }
+            if counts[key] == nil { order.append(key) }
+            labels[key] = event.categoryLabel ?? key
+            counts[key, default: 0] += 1
+        }
+        return order.map { CategoryChip(key: $0, label: labels[$0]!, count: counts[$0]!) }
+    }
+
+    /// Nur Termine dieser Kategorie, leere Tage fallen weg
+    static func filter(_ days: [EventDay], by key: String?) -> [EventDay] {
+        guard let key else { return days }
+        return days.compactMap { day in
+            let events = day.events.filter { $0.category == key }
+            return events.isEmpty ? nil : EventDay(day: day.day, events: events)
+        }
+    }
+}
+
+/// "Alle · Sport · Kaffee und Essen · ..." zum Antippen, waagerecht scrollbar.
+private struct CategoryFilterBar: View {
+    let chips: [CategoryChip]
+    @Binding var selected: String?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("Alle", key: nil)
+                ForEach(chips) { chip("\($0.label) \($0.count)", key: $0.key) }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func chip(_ text: String, key: String?) -> some View {
+        let on = selected == key
+        return Button {
+            selected = key
+        } label: {
+            Text(text)
+                .font(.subheadline.weight(on ? .bold : .regular))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .foregroundStyle(on ? Color.white : Color.primary)
+                .background(on ? Color.orange : Color(.secondarySystemBackground), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("nearby.filter.\(key ?? "alle")")
     }
 }

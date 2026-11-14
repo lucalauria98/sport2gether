@@ -172,9 +172,9 @@ final class AblaufTests: XCTestCase {
 
         // Bearbeiten: Ueberschrift aendern
         scrollTo("event.edit").tap()
-        let editTitle = app.textFields["form.title"]
-        XCTAssertTrue(editTitle.waitForExistence(timeout: 5))
-        app.swipeUp()
+        XCTAssertTrue(app.buttons["form.save"].waitForExistence(timeout: 5), "Formular kam nicht")
+        let editTitle = scrollTo("form.title")
+        XCTAssertTrue(editTitle.exists, "Keine Ueberschrift im Formular")
         editTitle.tap()
         editTitle.typeText(" neu\n")
         app.buttons["form.save"].tap()
@@ -245,6 +245,11 @@ final class AblaufTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["form.save"].waitForExistence(timeout: 10), "Formular kam nicht")
         chooseOwnActivity("Spieleabend")
+        // Eigene Aktivitaet bekommt eine Kategorie (E23)
+        let category = app.buttons["form.category"]
+        XCTAssertTrue(category.waitForExistence(timeout: 5), "Keine Auswahl der Art")
+        category.tap()
+        app.buttons["🎲 Spiele"].tap()
         // Wiederholen wie im Kalender: Eigene, monatlich
         app.buttons["form.repeat"].tap()
         app.buttons["Eigene"].tap()
@@ -253,13 +258,26 @@ final class AblaufTests: XCTestCase {
         freq.tap()
         app.buttons["Monatlich"].tap()
         XCTAssertTrue(element("form.monthRule").waitForExistence(timeout: 5), "Keine Auswahl, wann im Monat")
-        XCTAssertTrue(element("form.repeatSummary").label.contains("Monat"), "Monatlich nicht in der Vorschau")
+        XCTAssertTrue(scrollTo("form.repeatSummary").label.contains("Monat"), "Monatlich nicht in der Vorschau")
         snapshot("t2a-monatlich")
         app.swipeUp()
         // Auf den Schalter selbst, die Beschriftung schaltet nicht
         app.switches["form.linkOnly"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertEqual(app.switches["form.linkOnly"].firstMatch.value as? String, "1", "Schalter nicht an")
         snapshot("t2-formular")
+        // Zielgruppe (E24): ohne eigene Angabe im Profil gibt es einen Hinweis
+        scrollTo("form.limitAudience")
+        app.switches["form.limitAudience"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let women = app.buttons["form.gender.female"]
+        XCTAssertTrue(women.waitForExistence(timeout: 5), "Keine Auswahl Frauen")
+        women.tap()
+        XCTAssertTrue(element("form.audienceSummary").label.contains("Nur für Frauen"), "Zielgruppe nicht in der Vorschau")
+        app.buttons["form.save"].tap()
+        let ownProblem = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Du selbst passt nicht'")).firstMatch
+        XCTAssertTrue(ownProblem.waitForExistence(timeout: 10), "Kein Hinweis zur eigenen Zielgruppe")
+        snapshot("t2b-zielgruppe")
+        scrollTo("form.limitAudience")
+        app.switches["form.limitAudience"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         app.buttons["form.save"].tap()
 
         XCTAssertTrue(element("event.linkOnly").waitForExistence(timeout: 10), "Nicht als nur mit Link markiert")

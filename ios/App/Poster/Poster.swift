@@ -49,6 +49,8 @@ extension Poster {
         } else {
             when = [EventTime.day(event.startsAt), time]
         }
+        // Zielgruppe gehoert sichtbar aufs Blatt (E24)
+        if let audience = event.audience { when.append(audience.label) }
         place = event.place.name
         details = event.description.flatMap(Self.shortened)
         callToAction = "Code scannen und zusagen"

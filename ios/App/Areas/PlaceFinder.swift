@@ -1,4 +1,5 @@
 import CoreLocation
+import MapKit
 import Foundation
 
 /// Ein gefundener Ort fuer eine Gegend, schon gerundet.
@@ -69,6 +70,29 @@ struct DevicePlaceFinder: PlaceFinder {
     func addresses(_ text: String, nearLat: Double, nearLon: Double) async -> [FoundPlace] {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard trimmed.count >= 3 else { return [] }
+        // Orte wie Cafés, Gemeindehäuser, Bibliotheken über Apple Karten (E23)
+        let pois = await pointsOfInterest(trimmed, nearLat: nearLat, nearLon: nearLon)
+        return pois + (await streetAddresses(trimmed, nearLat: nearLat, nearLon: nearLon))
+    }
+
+    private func pointsOfInterest(_ text: String, nearLat: Double, nearLon: Double) async -> [FoundPlace] {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.resultTypes = .pointOfInterest
+        request.region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: nearLat, longitude: nearLon),
+            latitudinalMeters: 30_000, longitudinalMeters: 30_000)
+        guard let response = try? await MKLocalSearch(request: request).start() else { return [] }
+        return response.mapItems.prefix(5).compactMap { item in
+            guard let name = item.name else { return nil }
+            let mark = item.placemark
+            let street = [mark.thoroughfare, mark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
+            return FoundPlace(name: street.isEmpty ? name : "\(name), \(street)",
+                              lat: mark.coordinate.latitude, lon: mark.coordinate.longitude)
+        }
+    }
+
+    private func streetAddresses(_ trimmed: String, nearLat: Double, nearLon: Double) async -> [FoundPlace] {
         let region = CLCircularRegion(
             center: CLLocationCoordinate2D(latitude: nearLat, longitude: nearLon),
             radius: 30_000, identifier: "gegend")

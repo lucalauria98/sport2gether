@@ -12,6 +12,10 @@ vorher gegen die Leitsätze und den Migrationsprüfpunkt laufen.
 
 Menschen sollen nicht allein trainieren müssen.
 
+**Erweitert am 2026-11-13 (E23):** Nicht nur Sport, sondern Freizeit
+allgemein: Kaffee trinken, Spiele, Kultur, Gebet, Sprachtausch und mehr. Sport
+bleibt der Kern, mit dem die App in Ohligs startet.
+
 Über eine Karte sieht jeder, welche frei zugänglichen Sportmöglichkeiten es in
 seiner Umgebung gibt und was dort demnächst stattfindet. Wer Lust auf Fußball,
 Volleyball oder ein Workout hat, legt einen Termin an und andere sagen zu.
@@ -45,6 +49,8 @@ Aktivitäten mit Vorschlag für fehlende, Aushang mit QR-Code für Termin und Or
 **Drin seit dem 2026-11-13 (E21):** Gruppenchat an jedem Termin und jeder
 Serie, Folgen von Personen mit „Freunde“ bei Gegenseitigkeit. Wiederholen
 wie im Kalender (E13). Vertrauen mit bestätigten Treffen und Abzeichen (E22).
+Freizeit statt nur Sport mit Kategorien und Filter (E23), Zielgruppe nach
+Geschlecht und Alter (E24).
 
 **Nicht drin, auch wenn der Server es kann:** Orten folgen,
 Posteingang in der App, Push, Ort eintragen, Ausstattung korrigieren, Profil mit
@@ -549,6 +555,69 @@ denn es fängt bei null an und steht als „Neu dabei“ da.
 **Noch offen:** Teilnehmer aus dem eigenen Termin entfernen und Nutzer
 blockieren (Apple verlangt Blockieren bei Inhalten von Nutzern), später die
 freiwillige Prüfung mit Ausweis aus Abschnitt 10.
+
+### E23 — Freizeit statt nur Sport, mit Kategorien und Filter
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers, nach dem Vergleich mit
+Nomadtable. Erweitert das Ziel (Abschnitt 1) und E4.
+
+- **Kategorien:** Sport, Kaffee und Essen, Spiele, Kultur und Ausgehen,
+  Draußen, Glaube, Sprachen und Lernen, Kreativ und Musik, Familie und Kinder.
+  Die feste Liste der Aktivitäten (E4) wächst um Kaffee, Brettspiele, Kino,
+  Gebet, Sprachtausch, Gassi gehen und andere. Jede Aktivität gehört zu genau
+  einer Kategorie. Eine frei eingetragene Aktivität bekommt beim Anlegen ihre
+  Art, sonst „Sonstiges“.
+- **Filter:** Je Gegend „Alles“ oder nur bestimmte Kategorien und
+  Aktivitäten („Kaffee und Essen“ und Fußball). Das gilt für die Startseite und
+  für Nachrichten. Auf der Startseite gibt es dazu eine Filterleiste nach
+  Kategorie.
+- **Orte:** Für Cafés, Gemeindehäuser oder Bibliotheken gibt es keine eigene
+  Datenbank. Beim Anlegen findet die Suche sie über die Kartensuche von Apple
+  und macht daraus einen Treffpunkt (E20). Die Karte der Sportplätze bleibt,
+  wie sie ist.
+
+**Begründung:** Gerade am Anfang gibt es in einer Gegend wenige Sporttermine.
+Kaffee, Spiele oder ein Spaziergang machen die Startseite voller, ohne dass
+die Bauart sich ändert: Termin, Zusage, Gruppenchat, Serie, Vertrauen.
+
+**Markt:** Für Freizeit allgemein gibt es im deutschsprachigen Raum schon große
+Apps (GemeinsamErleben, Meet5, Spontacts, Meetup). Abgrenzung: feste Gruppen
+über Serien, Vertrauen aus echten Treffen, keine Privatnachrichten, Aushänge
+vor Ort, Sportplätze als Kern.
+
+**Name:** „trovafit“ passt zu Freizeit allgemein nicht mehr gut. Ein neuer Name
+wird gesucht (Entscheidung des Nutzers), er steht nur in `src/lib/brand.ts`
+und `ios/project.yml`.
+
+**Rechtlich prüfen lassen:** Wer bei „Gebet und Andacht“ zusagt, gibt damit
+womöglich seine Religion preis. Das ist nach Art. 9 DSGVO eine besondere
+Kategorie personenbezogener Daten. Wie die Datenschutzerklärung damit umgeht,
+muss ein Anwalt klären.
+
+### E24 — Zielgruppe nach Geschlecht und Alter
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers.
+
+- Wer einen Termin anlegt, kann ihn auf Geschlechter (Frauen, Männer, divers)
+  und ein Alter (von, bis, ab 16) beschränken, etwa „Nur für Frauen, 25 bis
+  40 Jahre“. Ohne Auswahl ist er für alle.
+- Geschlecht und Geburtsjahr gibt jeder **freiwillig** im Profil unter „Über
+  dich“ an. Andere sehen sie nicht, sie dienen nur dieser Prüfung. Sie werden
+  nicht geprüft. Ein Geburtsjahr unter 16 Jahren lehnt die App ab (E16).
+- Wer nicht passt, sieht den Termin mit der Zielgruppe, kann aber nicht
+  zusagen und erfährt, warum oder was im Profil fehlt. Wer anlegt, muss selbst
+  passen. Serien übernehmen die Zielgruppe.
+- Die Prüfung gilt in der App und auf der Webseite gleich.
+
+**Begründung:** Frauen wollen sich oft lieber unter Frauen treffen, Ältere
+unter Gleichaltrigen. Das senkt die Hürde, zu Fremden zu gehen, und ist bei
+Nomadtable eine der wichtigsten Sicherheitsfunktionen.
+
+**Grenzen:** Ohne Ausweisprüfung (Abschnitt 10) kann jemand falsche Angaben
+machen. Die Zielgruppe ist eine Einladung, kein Schutz. Ob der Ausschluss nach
+Geschlecht bei privaten Freizeittreffen rechtlich unproblematisch ist und wie
+die Datenschutzerklärung Geschlecht und Geburtsjahr nennt, muss ein Anwalt
+prüfen.
 ---
 
 ## 4. Technischer Stack
@@ -939,5 +1008,6 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-11-13 | E17 ergänzt: Aushang mit QR-Code auch für Termine, Serien mit fester Adresse. |
 | 2026-11-13 | E13 ergänzt: Wiederholen wie im Kalender, auch an mehreren Wochentagen, monatlich, mit Ende. |
 | 2026-11-13 | E19 geändert: je Gegend alle oder nur bestimmte Sportarten, keine Lieblingssportarten mit größerem Umkreis mehr. |
+| 2026-11-13 | E23: Freizeit statt nur Sport, Kategorien, Filter, Orte über die Apple-Kartensuche. E24: Zielgruppe nach Geschlecht und Alter. |
 | 2026-11-13 | E22: Vertrauen nach dem Prinzip Kleinanzeigen: Mitglied seit, bestätigte Treffen, positive Abzeichen. Ändert E15. |
 | 2026-11-13 | E21: Der Termin ist die Gruppe. Gruppenchat für die Gruppe, bei Serien über alle Wochen. Folgen in der App, gegenseitig heißt Freunde. Weiter keine Direktnachrichten. |

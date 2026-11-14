@@ -365,10 +365,11 @@ export async function startSeries(eventId: string, rec: Recurrence): Promise<str
   const row = await queryOne<{ id: string }>(
     `insert into series (place_id, creator_id, activity, title, description, first_starts_at,
                          interval_weeks, duration_min, max_participants, min_participants, visibility,
-                         weekdays, freq, every, month_rule, until_date)
+                         weekdays, freq, every, month_rule, until_date,
+                         category, for_genders, min_age, max_age)
      select place_id, creator_id, activity, title, description, starts_at,
             $2, duration_min, max_participants, min_participants, visibility, $3::integer[],
-            $4, $5, $6, $7
+            $4, $5, $6, $7, category, for_genders, min_age, max_age
        from event where id = $1
      returning id`,
     [eventId, intervalWeeks, rec.weekdays, rec.freq, rec.every, rec.month_rule, rec.until_date],
@@ -408,8 +409,11 @@ export async function ensureUpcoming(seriesId: string, now: Date = new Date()): 
     const row = await queryOne<{ id: string }>(
       `insert into event
          (place_id, creator_id, activity, title, description, starts_at, duration_min,
-          max_participants, min_participants, visibility, share_slug, series_id, series_index)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$13,$10,$11,$12)
+          max_participants, min_participants, visibility, share_slug, series_id, series_index,
+          category, for_genders, min_age, max_age)
+       select $1,$2,$3,$4,$5,$6,$7,$8,$9,$13,$10,$11,$12,
+              s.category, s.for_genders, s.min_age, s.max_age
+         from series s where s.id = $11
        on conflict (series_id, series_index) where series_id is not null do nothing
        returning id`,
       [

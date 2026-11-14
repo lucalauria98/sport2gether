@@ -441,3 +441,24 @@ create table if not exists feedback (
   created_at   timestamptz not null default now()
 );
 create index if not exists feedback_open_idx on feedback(handled_at, created_at);
+
+-- ---------------------------------------------------------------------------
+-- Freizeit statt nur Sport (KONZEPT.md E23): Kategorie des Termins, Abos
+-- und Gegenden auch nach Kategorien.
+-- ---------------------------------------------------------------------------
+alter table event add column if not exists category text;
+alter table series add column if not exists category text;
+alter table subscription add column if not exists categories text[] not null default '{}';
+
+-- Zielgruppe (E24): leer heisst fuer alle
+alter table event add column if not exists for_genders text[];
+alter table event add column if not exists min_age integer;
+alter table event add column if not exists max_age integer;
+alter table series add column if not exists for_genders text[];
+alter table series add column if not exists min_age integer;
+alter table series add column if not exists max_age integer;
+
+-- Angaben zur Person, freiwillig, nur fuer Termine mit Zielgruppe. Andere
+-- sehen sie nicht.
+alter table app_user add column if not exists gender text check (gender in ('female', 'male', 'diverse'));
+alter table app_user add column if not exists birth_year integer;

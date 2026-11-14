@@ -29,6 +29,7 @@ import { createEvent } from './event-write'
 import { createReport } from './reports'
 import { followUser, unfollowUser } from './follows'
 import { deleteMessage, postMessage } from './chat'
+import { joinProblem } from './audience'
 import {
   createRadiusSubscription,
   deleteSubscription,
@@ -420,6 +421,10 @@ export async function joinAction(form: FormData): Promise<void> {
 
   const eventId = String(form.get('event_id') ?? '')
   const message = emptyToUndefined(form.get('message')) ?? null
+
+  // Zielgruppe (E24), gleiche Regel wie in der App
+  const target = await getEvent(eventId)
+  if (!target || (await joinProblem(target, user.id))) return
 
   await joinEvent(eventId, user.id, message)
   // Wer dieser Person folgt, erfaehrt von der Zusage.

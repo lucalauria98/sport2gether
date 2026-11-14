@@ -24,7 +24,7 @@ struct GegendenTests {
 
     @Test func zusammenfassung() {
         var area = Area(label: "Zuhause", lat: 51.17, lon: 7.01, radiusKm: 5)
-        #expect(area.summary == "5 km, alle Sportarten")
+        #expect(area.summary == "5 km, alles")
         area.sports = [fussball, tennis]
         #expect(area.summary.hasPrefix("5 km, Fußball"))
         #expect(area.summary.hasSuffix("Tennis"))
@@ -35,7 +35,7 @@ struct GegendenTests {
         let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","label":"Zuhause","lat":51.17,"lon":7.01,"radiusKm":5,"favorites":[{"key":"fussball","label":"Fußball"}],"favoritesRadiusKm":20}"#
         let area = try JSONDecoder().decode(Area.self, from: Data(old.utf8))
         #expect(area.radiusKm == 5)
-        #expect(area.allSports)
+        #expect(area.everything)
     }
 
     @Test func kartenausschnittPasstZumUmkreis() {

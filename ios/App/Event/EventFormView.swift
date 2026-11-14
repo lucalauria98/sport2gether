@@ -34,7 +34,8 @@ struct EventFormView: View {
                     LabeledContent(model.meetpoint == nil ? "Ort" : "Treffpunkt", value: model.placeName)
                     NavigationLink {
                         ActivityPicker(selection: $model.activityChoice, custom: $model.customActivity,
-                                       suggested: model.suggested, others: model.others)
+                                       suggested: model.suggested, others: model.others,
+                                       categories: model.categories)
                     } label: {
                         LabeledContent("Was macht ihr?", value: model.activityDisplay)
                     }
@@ -43,9 +44,15 @@ struct EventFormView: View {
                     if model.activityChoice == EventFormModel.customTag {
                         TextField("Was macht ihr? Yoga, Bierpong …", text: $model.customActivity)
                             .accessibilityIdentifier("form.customActivity")
+                        // Damit der Termin bei den passenden Leuten auftaucht (E23)
+                        Picker("Art", selection: $model.customCategory) {
+                            Text("Sonstiges").tag(String?.none)
+                            ForEach(model.categories) { Text($0.title).tag(Optional($0.key)) }
+                        }
+                        .accessibilityIdentifier("form.category")
                     }
                 } footer: {
-                    fieldFooter(model.error(for: "activity"),
+                    fieldFooter(model.error(for: "activity", "category"),
                                 hint: "Frei wählbar. Yoga auf dem Fußballplatz ist ausdrücklich erlaubt.")
                 }
                 .id("activity")
@@ -90,6 +97,59 @@ struct EventFormView: View {
                     )
                 }
                 .id("people")
+
+                // Zielgruppe (E24): Geschlecht und Alter
+                Section {
+                    Toggle("Nur für bestimmte Leute", isOn: $model.limitAudience.animation())
+                        .accessibilityIdentifier("form.limitAudience")
+                    if model.limitAudience {
+                        HStack(spacing: 8) {
+                            ForEach(EventFormModel.genderChoices, id: \.key) { choice in
+                                let on = model.genders.contains(choice.key)
+                                Button {
+                                    if on { model.genders.remove(choice.key) } else { model.genders.insert(choice.key) }
+                                } label: {
+                                    Text(choice.label)
+                                        .font(.subheadline.weight(on ? .bold : .regular))
+                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                        .foregroundStyle(on ? Color.white : Color.primary)
+                                        .background(on ? Color.accentColor : Color(.secondarySystemBackground),
+                                                    in: RoundedRectangle(cornerRadius: 8))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityValue(on ? "ausgewählt" : "")
+                                .accessibilityIdentifier("form.gender.\(choice.key)")
+                            }
+                        }
+                        .padding(.vertical, 2)
+                        Picker("Alter ab", selection: $model.minAge) {
+                            Text("Egal").tag(Int?.none)
+                            ForEach(EventFormModel.ages, id: \.self) { Text("\($0)").tag(Optional($0)) }
+                        }
+                        .accessibilityIdentifier("form.minAge")
+                        Picker("Alter bis", selection: $model.maxAge) {
+                            Text("Egal").tag(Int?.none)
+                            ForEach(EventFormModel.ages, id: \.self) { Text("\($0)").tag(Optional($0)) }
+                        }
+                        .accessibilityIdentifier("form.maxAge")
+                        if let summary = model.audienceSummary {
+                            Text(summary)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("form.audienceSummary")
+                        }
+                    }
+                } header: {
+                    Text("Für wen?")
+                } footer: {
+                    fieldFooter(
+                        model.error(for: "audience"),
+                        hint: model.limitAudience
+                            ? "Wer nicht passt, sieht den Termin, kann aber nicht zusagen. Geschlecht und Alter gibt jeder freiwillig im Profil an, sie werden nicht geprüft."
+                            : "Ohne Auswahl ist der Termin für alle."
+                    )
+                }
+                .id("audience")
 
                 Section {
                     TextField("Überschrift (freiwillig)", text: $model.title, prompt: Text("5 gegen 5, wir brauchen noch Leute"))
@@ -249,6 +309,8 @@ struct EventFormView: View {
         case "activity": "activity"
         case "starts_at", "duration_min", "repeat", "recurrence": "time"
         case "max_participants", "min_participants": "people"
+        case "audience": "audience"
+        case "category": "activity"
         case "title", "description": "text"
         default: "top"
         }
@@ -284,6 +346,8 @@ struct ActivityPicker: View {
     @Binding var custom: String
     let suggested: [Activity]
     let others: [Activity]
+    /// Reihenfolge der Abschnitte (E23). Leer: eine Liste wie bisher.
+    var categories: [ActivityCategory] = []
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
@@ -323,8 +387,20 @@ struct ActivityPicker: View {
                 }
             }
             if !foundOthers.isEmpty {
-                Section(suggested.isEmpty ? "Aktivitäten" : "Weitere Aktivitäten") {
-                    ForEach(foundOthers, id: \.self) { row($0.label, tag: $0.label) }
+                if categories.isEmpty {
+                    Section(suggested.isEmpty ? "Aktivitäten" : "Weitere Aktivitäten") {
+                        ForEach(foundOthers, id: \.self) { row($0.label, tag: $0.label) }
+                    }
+                } else {
+                    // Nach Kategorien: Sport, Kaffee und Essen, Spiele, ...
+                    ForEach(categories) { category in
+                        let items = foundOthers.filter { $0.category == category.key }
+                        if !items.isEmpty {
+                            Section(category.title) {
+                                ForEach(items, id: \.self) { row($0.label, tag: $0.label) }
+                            }
+                        }
+                    }
                 }
             }
         }

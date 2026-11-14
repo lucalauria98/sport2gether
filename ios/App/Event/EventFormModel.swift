@@ -10,12 +10,29 @@ struct Meetpoint: Codable, Equatable, Hashable, Sendable {
 struct Activity: Codable, Hashable, Sendable {
     let key: String
     let label: String
+    /// Kategorie (E23). Fehlt bei aelter gespeicherten Gegenden.
+    var category: String? = nil
+
+    // Gleich ist, was denselben Schluessel hat, auch ohne Kategorie
+    static func == (a: Activity, b: Activity) -> Bool { a.key == b.key }
+    func hash(into hasher: inout Hasher) { hasher.combine(key) }
+}
+
+/// Freizeit statt nur Sport (E23): Sport, Kaffee und Essen, Spiele, ...
+struct ActivityCategory: Codable, Hashable, Identifiable, Sendable {
+    let key: String
+    let label: String
+    let emoji: String
+
+    var id: String { key }
+    var title: String { "\(emoji) \(label)" }
 }
 
 /// GET /api/v1/activities?place_id=
 struct ActivitiesResponse: Decodable, Sendable {
     let suggested: [Activity]
     let all: [Activity]
+    var categories: [ActivityCategory]? = nil
 }
 
 /// Eingabe fuer POST /api/v1/events und PATCH /api/v1/events/:id.
@@ -36,12 +53,21 @@ struct EventDraft: Encodable, Equatable {
     var meetpoint: Meetpoint?
     /// Nur beim Anlegen: "link" heisst nur mit Einladungslink
     var visibility: String?
+    /// Kategorie (E23), nur bei eigener Aktivitaet, sonst leitet der Server sie ab
+    var category: String? = nil
+    /// Zielgruppe (E24). Leer heisst fuer alle, beim Aendern leert null.
+    var forGenders: [String]? = nil
+    var minAge: Int? = nil
+    var maxAge: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case placeID = "place_id"
         case activity, title, description, force
-        case recurrence
+        case recurrence, category
         case meetpoint, visibility
+        case forGenders = "for_genders"
+        case minAge = "min_age"
+        case maxAge = "max_age"
         case startsAt = "starts_at"
         case durationMin = "duration_min"
         case maxParticipants = "max_participants"
@@ -62,6 +88,10 @@ struct EventDraft: Encodable, Equatable {
         try c.encodeIfPresent(recurrence, forKey: .recurrence)
         try c.encodeIfPresent(meetpoint, forKey: .meetpoint)
         try c.encodeIfPresent(visibility, forKey: .visibility)
+        try c.encodeIfPresent(category, forKey: .category)
+        try c.encode(forGenders, forKey: .forGenders)
+        try c.encode(minAge, forKey: .minAge)
+        try c.encode(maxAge, forKey: .maxAge)
     }
 }
 
@@ -105,6 +135,16 @@ final class EventFormModel {
     var until: Date
     /// Nur mit Einladungslink: nicht auf der Karte und in keiner Liste (E6)
     var linkOnly = false
+    /// Kategorie bei eigener Aktivitaet (E23)
+    var customCategory: String?
+    /// Zielgruppe (E24)
+    var limitAudience = false
+    var genders: Set<String> = []
+    var minAge: Int?
+    var maxAge: Int?
+
+    static let genderChoices: [(key: String, label: String)] = [("female", "Frauen"), ("male", "Männer"), ("diverse", "Divers")]
+    static let ages = Array(16...99)
 
     /// Wochentag des ersten Termins, ISO (1 Montag bis 7 Sonntag)
     var startWeekday: Int { Weekday.iso(of: startsAt) }
@@ -173,6 +213,7 @@ final class EventFormModel {
 
     var suggested: [Activity] = []
     var all: [Activity] = []
+    var categories: [ActivityCategory] = []
     var busy = false
     var error: String?
     var errorField: String?
@@ -280,7 +321,7 @@ final class EventFormModel {
     /// Fehler ohne passendes Feld stehen oben.
     var generalError: String? {
         let known = ["activity", "title", "description", "starts_at", "duration_min",
-                     "max_participants", "min_participants"]
+                     "max_participants", "min_participants", "recurrence", "repeat", "category", "audience"]
         guard let error else { return nil }
         if let errorField, known.contains(errorField) { return nil }
         return error
@@ -293,6 +334,7 @@ final class EventFormModel {
             let response: ActivitiesResponse = try await client.get(path)
             suggested = response.suggested
             all = response.all
+            categories = response.categories ?? []
             if activityChoice.isEmpty, !isEditing, let first = suggested.first {
                 activityChoice = first.label
             }
@@ -326,7 +368,11 @@ final class EventFormModel {
             force: isEditing ? nil : force,
             recurrence: isEditing ? nil : recurrence,
             meetpoint: isEditing ? nil : meetpoint,
-            visibility: isEditing ? nil : (linkOnly ? "link" : "public")
+            visibility: isEditing ? nil : (linkOnly ? "link" : "public"),
+            category: activityChoice == Self.customTag ? customCategory : nil,
+            forGenders: limitAudience && !genders.isEmpty ? Self.genderChoices.map(\.key).filter(genders.contains) : nil,
+            minAge: limitAudience ? minAge : nil,
+            maxAge: limitAudience ? maxAge : nil
         )
     }
 
@@ -371,5 +417,32 @@ final class EventFormModel {
             limitMin = true
             minParticipants = min
         }
+        customCategory = event.category
+        if let audience = event.audience {
+            limitAudience = true
+            genders = Set(audience.genders)
+            minAge = audience.minAge
+            maxAge = audience.maxAge
+        }
+    }
+
+    /// "Nur für Frauen, 25 bis 40 Jahre" wie auf der Terminseite, oder nil
+    var audienceSummary: String? {
+        guard limitAudience else { return nil }
+        var parts: [String] = []
+        let names = Self.genderChoices.filter { genders.contains($0.key) }
+            .map { $0.key == "diverse" ? "diverse Menschen" : $0.label }
+        if !names.isEmpty && names.count < Self.genderChoices.count {
+            parts.append("Nur für " + (names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " und " + names.last!))
+        }
+        switch (minAge, maxAge) {
+        case let (min?, max?): parts.append("\(min) bis \(max) Jahre")
+        case let (min?, nil): parts.append("ab \(min) Jahren")
+        case let (nil, max?): parts.append("bis \(max) Jahre")
+        default: break
+        }
+        guard !parts.isEmpty else { return nil }
+        let text = parts.joined(separator: ", ")
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 }
