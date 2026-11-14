@@ -12,6 +12,10 @@ vorher gegen die Leitsätze und den Migrationsprüfpunkt laufen.
 
 Menschen sollen nicht allein trainieren müssen.
 
+**Erweitert am 2026-11-13 (E23):** Nicht nur Sport, sondern Freizeit
+allgemein: Kaffee trinken, Spiele, Kultur, Gebet, Sprachtausch und mehr. Sport
+bleibt der Kern, mit dem die App in Ohligs startet.
+
 Über eine Karte sieht jeder, welche frei zugänglichen Sportmöglichkeiten es in
 seiner Umgebung gibt und was dort demnächst stattfindet. Wer Lust auf Fußball,
 Volleyball oder ein Workout hat, legt einen Termin an und andere sagen zu.
@@ -19,6 +23,43 @@ Volleyball oder ein Workout hat, legt einen Termin an und andere sagen zu.
 Kurzform des Kernablaufs:
 
 > Karte → Ort → Event → Zusage → Treffen
+
+### 1.1 MVP der iPhone-App, eingefroren
+
+**Ein Satz:** Jemand legt an einem Sportplatz einen Termin an, ein anderer sagt
+zu.
+
+**Ein Nutzertyp:** Wer in Solingen-Ohligs Freizeitsport treibt und Mitspieler
+sucht. Kein Betreiber, kein Verein, kein Admin in der App.
+
+**Ein Ablauf:** Gegend festlegen → In deiner Nähe → Termin → Anmeldung per
+Code → Zusage. Und andersherum: Ort → Termin anlegen. Die Karte gibt es auf
+Wunsch über einen Knopf, sie ist nicht der Startbildschirm (E19).
+
+**Drin, weil Apple es verlangt:** Konto löschen in der App, Inhalte melden,
+Link zur Datenschutzerklärung.
+
+**Drin seit dem 2026-11-12 (E19):** Gegenden mit Umkreis, für alle oder nur
+bestimmte Sportarten, Nachricht bei neuen Terminen in den Gegenden. Dazu auf
+Wunsch des Nutzers: Serientermine nach E13 (ohne Erinnerung und ohne Ändern der
+ganzen Serie), Ortssuche beim Anlegen, Termin in den Kalender, Suche in den
+Aktivitäten mit Vorschlag für fehlende, Aushang mit QR-Code für Termin und Ort
+(E17).
+
+**Drin seit dem 2026-11-13 (E21):** Gruppenchat an jedem Termin und jeder
+Serie, Folgen von Personen mit „Freunde“ bei Gegenseitigkeit. Wiederholen
+wie im Kalender (E13). Vertrauen mit bestätigten Treffen und Abzeichen (E22).
+Freizeit statt nur Sport mit Kategorien und Filter (E23), Zielgruppe nach
+Geschlecht und Alter (E24).
+
+**Nicht drin, auch wenn der Server es kann:** Orten folgen,
+Posteingang in der App, Push, Ort eintragen, Ausstattung korrigieren, Profil mit
+Sportarten und Bild, allgemeine Suche nach Terminen. Diese Liste wird während des MVP
+**nicht geändert**, außer durch eine Entscheidung wie E19. Neues kommt in den
+Ideenspeicher der ROADMAP.md.
+
+**Fertig, wenn:** Ein Freund installiert die App über TestFlight, findet einen
+Termin und sagt zu, ohne dass jemand daneben steht und erklärt.
 
 ---
 
@@ -265,7 +306,14 @@ sichtbar.
 Der feste Dienstag um neunzehn Uhr am Stammplatz wird automatisch erzeugt.
 
 - Eine **Serie** ist ein eigenes Objekt mit Ort, Aktivität, Wochentag, Uhrzeit,
-  Dauer, Teilnehmerzahl und Beschreibung.
+  Dauer, Teilnehmerzahl und Beschreibung. **Ergänzt am 2026-11-13:** Wiederholen
+  geht wie im Apple-Kalender: täglich, wöchentlich, monatlich, jährlich, alle N
+  Einheiten, wöchentlich an mehreren Wochentagen („Jeden Montag und Dienstag“),
+  monatlich am gleichen Tag oder am n-ten oder letzten Wochentag („Jeden
+  ersten Samstag im Monat“), optional mit Ende. Bei mehreren Wochentagen stehen
+  die Termine einer Woche im Voraus fest. Es bleibt eine Serie mit einem
+  Gruppenchat (E21). Der erste Termin passt immer zur Regel, Wochentag und Tag
+  im Monat kommen von ihm.
 - Die Serie erzeugt **immer nur die nächsten zwei Termine im Voraus**, nicht
   hundert. Jeder erzeugte Termin ist ein normales Event mit eigener Zusagenliste,
   eigener Warteliste und eigenem Kommentarstrang. E11 und E12 gelten unverändert.
@@ -308,6 +356,8 @@ Der Hinweistext zielt aufs Teilen, nicht aufs Ausweichen. Siehe L1 und L2.
 Version 1: Anzeigename, Sportarten, optional ein Bild und ein kurzer Text.
 
 **Ausdrücklich nicht:** Spielstärke, Bewertungen durch andere Nutzer.
+**Geändert am 2026-11-13 durch E22:** positive Abzeichen nach einem
+gemeinsamen Termin und bestätigte Treffen, keine negativen Bewertungen.
 
 **Begründung:** Das Profil hat eine Aufgabe, nämlich die Entscheidung zu
 ermöglichen, ob man mit dieser Person zwei Stunden auf einem Platz verbringen
@@ -352,9 +402,222 @@ sie ohnehin ans Spielen denken. Daraus folgen drei Anforderungen:
    kommt erst beim Drücken.
 3. Der Code lässt sich zu jedem Platz in der App erzeugen und drucken.
 
+**Ergänzt am 2026-11-13: Aushang auch für Termine.** Nicht jeder Termin findet
+an einem Platz statt, und wer Leute sucht, hängt den Termin dort aus, wo sie
+sind, etwa am schwarzen Brett im Fitnessstudio. Deshalb erzeugt die App zu
+jedem Termin und zu jedem Platz ein A4-Blatt mit QR-Code als PDF, zum Drucken
+oder Teilen. Der Code zeigt immer auf die Webseite, die ohne Anmeldung etwas
+wert ist (Punkt 2). Sobald die App im App Store ist, öffnen dieselben Adressen
+die App, der gedruckte Code muss sich dafür nicht ändern.
+
+- **Serien:** Ein Aushang hängt wochenlang. Der Code einer laufenden Serie
+  zeigt deshalb auf ihre feste Adresse `/serie/<id>`, die immer zum laufenden
+  oder nächsten Termin führt. Ist die Serie beendet, landet man beim letzten
+  Termin, der sagt, was los ist.
+- **Nur mit Link (E20):** Einen Aushang darf nur machen, wer den Termin angelegt
+  hat, mit dem Hinweis, dass ihn dann jeder öffnen kann, der den Aushang sieht.
+- **Treffpunkte** bekommen keinen eigenen Aushang, nur ihre Termine.
+- Die App erinnert daran, vorher um Erlaubnis zu fragen.
+
 **Hinweis:** Plakate an fremden Zäunen und Laternen sind je nach Kommune
 genehmigungspflichtig.
 
+### E18 — iPhone-App jetzt, nicht erst nach dem Web
+
+Ändert E9 in der Reihenfolge, nicht im Aufbau. Die iPhone-App wird jetzt
+gebaut, als SwiftUI-App im Ordner `ios/`. Sie spricht nur mit dem eigenen
+Server über `/api/v1`, nie mit der Datenbank. Prüfregeln und Rechte bleiben auf
+dem Server (Abschnitt 7, Regel 5), deshalb braucht es keine Regeln in der
+Datenbank selbst.
+
+**Begründung:** Die Leute, die mitspielen sollen, wollen eine App auf dem
+iPhone, keine Webseite. Und über TestFlight lässt sich mit Freunden echter
+testen als über einen Link.
+
+Die Webseite bleibt: Sie ist das Ziel der QR-Codes am Platz (E17) und der Weg
+über Suchmaschinen (L5). Der Server unter der Webseite ist derselbe, den die
+App nutzt.
+
+**Bauweise:** In senkrechten Scheiben. Jede Scheibe geht durch alle Schichten,
+von der Datenbank bis zum Knopf, und ist danach auf dem iPhone ausprobierbar.
+Nicht erst alle Schnittstellen und dann alle Bildschirme. Die erste, noch
+hässliche Version geht so früh wie möglich auf TestFlight, weil Signieren und
+Hochladen immer länger dauern als erwartet.
+
+**Kosten:** Apple-Entwicklerkonto 99 USD im Jahr, Pflicht für TestFlight.
+
+### E19 — Die App beginnt mit der eigenen Gegend, nicht mit der Karte
+
+Entschieden am 2026-11-12, ändert 1.1. Beim ersten Start legt man eine Gegend
+fest, per Postleitzahl oder einmal per Standort, mit Umkreis. Weitere Gegenden
+(Arbeit) kommen im Profil dazu, höchstens fünf. Je Gegend wählt man alle
+Sportarten oder nur bestimmte („nur Fußball und Tennis“). **Geändert am
+2026-11-13** auf Wunsch des Nutzers: Vorher gab es Lieblingssportarten mit
+größerem Umkreis („alles bis 5 km, Fußball bis 20 km“), das braucht es nicht.
+Die Startseite zeigt die kommenden Termine aus allen Gegenden mit Entfernung.
+Die Karte öffnet sich über einen Knopf oben rechts, mit dem Umkreis als Kreis.
+Wer angemeldet ist, bekommt bei neuen Terminen in seinen Gegenden eine
+Nachricht; dafür werden die Gegenden als Umkreis-Abos (E8) gespeichert.
+
+**Begründung:** Man wohnt an einem Ort und arbeitet vielleicht an einem
+zweiten. Was 400 km entfernt passiert, interessiert nicht. Eine Karte als
+Startbildschirm zeigt vor allem graue Punkte, die Liste zeigt sofort, was los
+ist. Dichte schlägt Reichweite (E1) gilt auch für den Bildschirm.
+
+**L4 bleibt gewahrt:** Der Ort ist selbst gewählt und fest, es gibt keine
+Ortung im Hintergrund. Der Standort wird nur auf Knopfdruck einmal bestimmt,
+grob auf einen Kilometer, und der Punkt wird auf zwei Nachkommastellen
+gerundet, auf dem iPhone wie auf dem Server. Auf dem Server liegt er nur, wenn
+man angemeldet ist und Nachrichten will; schaltet man sie ab, wird er gelöscht.
+
+### E20 — Treffpunkt frei wählen, Einladen per Link
+
+Entschieden am 2026-11-12. Ein Termin braucht keinen Sportplatz: Man tippt
+irgendwo auf die Karte oder sucht eine Adresse und gibt dem Treffpunkt einen
+Namen („Wiese am Weiher“, „Bei Luca“). Ein Treffpunkt ist kein Ort im Sinne von
+E2: Er erscheint nicht auf der Karte aller Orte, nicht in der Suche und nicht in
+der Sitemap, nur über seine Termine. Die Sportplätze lassen sich beim Anlegen
+ausblenden. Termine „nur mit Einladungslink“ (E6) gibt es jetzt auch in der
+App, mit einem Knopf „Einladen“, der den Link teilt.
+
+**Begründung:** Viele Treffen finden nicht an einer Anlage statt, sondern auf
+einer Wiese, an einer Straßenecke oder bei jemandem zu Hause. Wer dafür erst
+einen Sportplatz anlegen müsste, füllt die Karte mit Unsinn (E3) oder legt gar
+nichts an. Für Treffen in einer Wohnung wäre die Adresse auf der öffentlichen
+Karte gefährlich, deshalb weist die App dort auf „nur mit Einladungslink“ hin.
+
+### E21 — Der Termin ist die Gruppe, Chat in der Gruppe, Folgen in der App
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers nach Gruppen, Folgen und
+Chatten. Ändert 1.1 und präzisiert E11, ändert E6 und E11 im Kern nicht.
+
+- **Gruppe:** Es gibt keine eigenen Gruppen mit Mitgliederverwaltung. Die
+  Gruppe ist der Termin: wer zugesagt hat oder auf der Warteliste steht, und
+  wer ihn angelegt hat. Bei einer Serie (E13) ist es die Serie: dabei ist, wer
+  bei irgendeinem ihrer Termine zugesagt hat. Eine Serie wie „Jeden Dienstag
+  Kicken“ ist damit die feste Gruppe.
+- **Gruppenchat:** Der Kommentarstrang aus E11 heißt in der App „Gruppenchat“
+  und sieht aus wie ein Chat. Nur die Gruppe liest und schreibt mit, alle
+  anderen sehen nur die Zahl der Nachrichten. Bei einer Serie gehört der Chat
+  der Serie und bleibt über alle Wochen derselbe. Die App fragt alle paar
+  Sekunden nach, solange der Chat offen ist. Ein Echtzeitdienst eines Anbieters
+  wird dafür nicht benutzt (Abschnitt 7).
+- **Löschen und Melden** (E11, Pflicht): Löschen darf, wer geschrieben hat, wer
+  den Termin angelegt hat, und der Admin. Melden geht an jeder Nachricht.
+- **Benachrichtigung:** Bis es Push gibt (Apple-Konto, siehe Roadmap), zeigt
+  die App neue Nachrichten als Zahl am Tab „Meine Termine“ und am Termin. Keine
+  E-Mail je Nachricht, das wäre bei einem lebhaften Chat Spam.
+- **Folgen** (E6) kommt in die App, ohne Anfrage. Ein Tipp auf einen Namen
+  öffnet die Person mit „Folgen“. Folgen sich zwei gegenseitig, zeigt die App
+  sie als „Freunde“. Im Profil stehen „Du folgst“ und „Folgen dir“.
+- **Weiter ausgeschlossen:** Direktnachrichten zwischen zwei Personen, eigene
+  Gruppen mit Verwaltung, Freundschaftsanfragen.
+
+**Begründung:** Der Wunsch hinter „Gruppen“ ist, mit den Leuten zu reden, mit
+denen man spielt, ohne nach WhatsApp zu wechseln. Das leistet der Chat am
+Termin, und bei Serien entsteht die feste Gruppe von selbst. Eigene Gruppen
+bräuchten Verwaltung, Rauswerfen, Austreten und Sichtbarkeitsregeln, lauter
+Gewicht ohne Nutzerdichte (wie beim Freundes-System in E6). Ohne
+Direktnachrichten kann kein Fremder jemanden privat anschreiben, das bleibt der
+Schutz aus E11 und Abschnitt 10.
+
+**Vor dem App Store offen:** Apple verlangt bei Inhalten von Nutzern auch,
+dass man andere Nutzer blockieren kann (steht in der Roadmap unter 1.0). Die
+Datenschutzerklärung muss die Chat-Nachrichten nennen.
+
+
+### E22 — Vertrauen nach dem Prinzip Kleinanzeigen, nur positiv
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers. Ändert E15 und die Zeile
+„Bewertungen von Nutzern“ unter den Nicht-Zielen.
+
+- **Mitglied seit** steht bei jeder Person.
+- **Wer war da?** Nach dem Termin hakt die Person, die ihn angelegt hat, ab,
+  wer gekommen ist. Daraus entstehen im Profil „8 bestätigte Treffen“ und
+  „Zuverlässig: 8 von 9 wahrgenommen“. Wer allein da war, hat kein Treffen.
+  Ob jemand da war, sieht beim Termin nur die Person, die ihn angelegt hat.
+- **Daumen hoch:** Wer zusammen da war, kann sich Abzeichen geben:
+  zuverlässig, freundlich, pünktlich. Im Profil steht nur die Zahl, nicht von
+  wem. Kein Freitext, keine Sterne, nichts Negatives.
+- **Schlechte Erfahrungen** gehen über Melden an den Betreiber, nicht
+  öffentlich.
+- Bestätigen und Abzeichen gehen nur nach dem Termin, bis 30 Tage danach,
+  nicht bei abgesagten Terminen.
+
+**Begründung:** Wer einen Termin anlegt, will wissen, wer da kommt. Das
+Prinzip von Kleinanzeigen (Mitglied seit, Zufriedenheit nach einem echten
+Geschäft) überträgt sich: bewertet wird nur nach einem echten Treffen. Negative
+öffentliche Bewertungen von Privatpersonen bleiben weg, weil sie rechtlich
+heikel sind (Persönlichkeitsrecht), Racheaktionen anziehen und jemanden
+bräuchten, der Streitfälle prüft. Ein neues Konto zur Umgehung bringt nichts,
+denn es fängt bei null an und steht als „Neu dabei“ da.
+
+**Noch offen:** Teilnehmer aus dem eigenen Termin entfernen und Nutzer
+blockieren (Apple verlangt Blockieren bei Inhalten von Nutzern), später die
+freiwillige Prüfung mit Ausweis aus Abschnitt 10.
+
+### E23 — Freizeit statt nur Sport, mit Kategorien und Filter
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers, nach dem Vergleich mit
+Nomadtable. Erweitert das Ziel (Abschnitt 1) und E4.
+
+- **Kategorien:** Sport, Kaffee und Essen, Spiele, Kultur und Ausgehen,
+  Draußen, Glaube, Sprachen und Lernen, Kreativ und Musik, Familie und Kinder.
+  Die feste Liste der Aktivitäten (E4) wächst um Kaffee, Brettspiele, Kino,
+  Gebet, Sprachtausch, Gassi gehen und andere. Jede Aktivität gehört zu genau
+  einer Kategorie. Eine frei eingetragene Aktivität bekommt beim Anlegen ihre
+  Art, sonst „Sonstiges“.
+- **Filter:** Je Gegend „Alles“ oder nur bestimmte Kategorien und
+  Aktivitäten („Kaffee und Essen“ und Fußball). Das gilt für die Startseite und
+  für Nachrichten. Auf der Startseite gibt es dazu eine Filterleiste nach
+  Kategorie.
+- **Orte:** Für Cafés, Gemeindehäuser oder Bibliotheken gibt es keine eigene
+  Datenbank. Beim Anlegen findet die Suche sie über die Kartensuche von Apple
+  und macht daraus einen Treffpunkt (E20). Die Karte der Sportplätze bleibt,
+  wie sie ist.
+
+**Begründung:** Gerade am Anfang gibt es in einer Gegend wenige Sporttermine.
+Kaffee, Spiele oder ein Spaziergang machen die Startseite voller, ohne dass
+die Bauart sich ändert: Termin, Zusage, Gruppenchat, Serie, Vertrauen.
+
+**Markt:** Für Freizeit allgemein gibt es im deutschsprachigen Raum schon große
+Apps (GemeinsamErleben, Meet5, Spontacts, Meetup). Abgrenzung: feste Gruppen
+über Serien, Vertrauen aus echten Treffen, keine Privatnachrichten, Aushänge
+vor Ort, Sportplätze als Kern.
+
+**Name:** „trovafit“ passt zu Freizeit allgemein nicht mehr gut. Ein neuer Name
+wird gesucht (Entscheidung des Nutzers), er steht nur in `src/lib/brand.ts`
+und `ios/project.yml`.
+
+**Rechtlich prüfen lassen:** Wer bei „Gebet und Andacht“ zusagt, gibt damit
+womöglich seine Religion preis. Das ist nach Art. 9 DSGVO eine besondere
+Kategorie personenbezogener Daten. Wie die Datenschutzerklärung damit umgeht,
+muss ein Anwalt klären.
+
+### E24 — Zielgruppe nach Geschlecht und Alter
+
+Entschieden am 2026-11-13 auf Wunsch des Nutzers.
+
+- Wer einen Termin anlegt, kann ihn auf Geschlechter (Frauen, Männer, divers)
+  und ein Alter (von, bis, ab 16) beschränken, etwa „Nur für Frauen, 25 bis
+  40 Jahre“. Ohne Auswahl ist er für alle.
+- Geschlecht und Geburtsjahr gibt jeder **freiwillig** im Profil unter „Über
+  dich“ an. Andere sehen sie nicht, sie dienen nur dieser Prüfung. Sie werden
+  nicht geprüft. Ein Geburtsjahr unter 16 Jahren lehnt die App ab (E16).
+- Wer nicht passt, sieht den Termin mit der Zielgruppe, kann aber nicht
+  zusagen und erfährt, warum oder was im Profil fehlt. Wer anlegt, muss selbst
+  passen. Serien übernehmen die Zielgruppe.
+- Die Prüfung gilt in der App und auf der Webseite gleich.
+
+**Begründung:** Frauen wollen sich oft lieber unter Frauen treffen, Ältere
+unter Gleichaltrigen. Das senkt die Hürde, zu Fremden zu gehen, und ist bei
+Nomadtable eine der wichtigsten Sicherheitsfunktionen.
+
+**Grenzen:** Ohne Ausweisprüfung (Abschnitt 10) kann jemand falsche Angaben
+machen. Die Zielgruppe ist eine Einladung, kein Schutz. Ob der Ausschluss nach
+Geschlecht bei privaten Freizeittreffen rechtlich unproblematisch ist und wie
+die Datenschutzerklärung Geschlecht und Geburtsjahr nennt, muss ein Anwalt
+prüfen.
 ---
 
 ## 4. Technischer Stack
@@ -611,7 +874,7 @@ Jeder Punkt mit dem Grund, damit die Diskussion nicht von vorn beginnt.
 | Zeitfenstersperre auf freien Plätzen | Nicht durchsetzbar, siehe L1 und E14 |
 | Freundes-System | Totes Gewicht ohne Nutzerdichte, siehe E6 |
 | Echtzeit-Chat und Direktnachrichten | Belästigungsfälle ohne Gegenwert, siehe E11 |
-| Bewertungen von Nutzern | Moderationslawine, umgehbar durch neuen Account |
+| Negative Bewertungen von Nutzern | Moderationslawine, umgehbar durch neuen Account. Seit E22 gibt es nur positive Abzeichen nach einem gemeinsamen Termin |
 | Spielstärke im Profil | Schreckt die Zielgruppe ab, siehe E15 |
 | Rollen im Event, etwa Torwart gesucht | Nur bei wenigen Sportarten sinnvoll |
 | Verifizierungs-Zustände für Orte | Siehe E3 |
@@ -677,7 +940,7 @@ in [CHANGELOG.md](CHANGELOG.md).
 | E5 Klicks nach außen zählen | Tabelle `outbound_click`, Weiterleitung über eigenen Code |
 | E6 Öffentlich plus Einladungslink | Private Termine nur unter `/e/<slug>`, sonst 404 |
 | E7 Lesen frei, Mitmachen mit Konto | Magic Link, alle Leseseiten ohne Anmeldung |
-| E11 Kommentarstrang | Pro Termin, mit Löschen und Melden |
+| E11 Kommentarstrang | Pro Termin, mit Löschen und Melden. Seit E21 Gruppenchat nur für die Gruppe, bei Serien einer für die Serie |
 | E12 Limit und Warteliste | Automatisches Nachrücken mit Benachrichtigung |
 | E14 Konfliktanzeige statt Sperre | Hinweis beim Anlegen, Sichtbarkeit in beide Richtungen |
 | E15 Profil | Name, Sportarten, Text. Keine Spielstärke, keine Bewertungen |
@@ -722,7 +985,7 @@ und Absage. 20 Prüfungen, alle bestanden.
 | E13 Serientermine | Größtes Einzelstück. Nächster Schritt |
 | E8 Abos und Benachrichtigungen | Datenmodell fehlt noch, E-Mail-Versand auch |
 | E5 Bezahlplätze pflegen | Zählung und Anzeige stehen, aber keine Oberfläche zum Eintragen |
-| E17 QR-Codes erzeugen | Die Zieladressen stehen, der Generator fehlt |
+| E17 QR-Codes auf der Webseite | In der iPhone-App gebaut (Aushang als PDF), auf der Webseite noch nicht |
 | Anmeldung mit Apple und Google | Siehe Abweichungen |
 | Oberfläche für Meldungen | Meldungen landen in der Tabelle, aber es gibt keine Ansicht |
 | Rechtstexte | Impressum, Nutzungsbedingungen, Datenschutzerklärung |
@@ -738,3 +1001,13 @@ und Absage. 20 Prüfungen, alle bestanden.
 | 2026-09-04 | Version 0.2: E4 um zwei getrennte Listen ergänzt. Roadmap und Changelog als eigene Dateien. |
 | 2026-09-04 | Version 0.3: Abschnitt 5 um Zusammenfassung zu Anlagen erweitert. E13 Wunschzahl statt Absage. E6 Folgen geplant. Abschnitt 10 um OSM-Rückfluss und Identitätsprüfung ergänzt. |
 | 2026-09-04 | Version 0.5: E8 Abos und E6 Folgen umgesetzt, Posteingang statt E-Mail. Ausstattung durch Menschen korrigierbar, Import respektiert das. |
+| 2026-11-12 | E18: iPhone-App jetzt, gebaut in senkrechten Scheiben. MVP der App in Abschnitt 1.1 eingefroren. |
+| 2026-11-12 | E19: Die App beginnt mit der eigenen Gegend und Umkreis statt mit der Karte. 1.1 um Gegenden und Nachrichten erweitert. |
+| 2026-11-12 | 1.1 erweitert: Serientermine (E13, erster Teil), Ortssuche beim Anlegen, Kalender, Aktivitäten suchen und vorschlagen. |
+| 2026-11-12 | E20: Treffpunkt frei wählen, Termine nur mit Einladungslink in der App. Ideen und Feedback aus der App. |
+| 2026-11-13 | E17 ergänzt: Aushang mit QR-Code auch für Termine, Serien mit fester Adresse. |
+| 2026-11-13 | E13 ergänzt: Wiederholen wie im Kalender, auch an mehreren Wochentagen, monatlich, mit Ende. |
+| 2026-11-13 | E19 geändert: je Gegend alle oder nur bestimmte Sportarten, keine Lieblingssportarten mit größerem Umkreis mehr. |
+| 2026-11-13 | E23: Freizeit statt nur Sport, Kategorien, Filter, Orte über die Apple-Kartensuche. E24: Zielgruppe nach Geschlecht und Alter. |
+| 2026-11-13 | E22: Vertrauen nach dem Prinzip Kleinanzeigen: Mitglied seit, bestätigte Treffen, positive Abzeichen. Ändert E15. |
+| 2026-11-13 | E21: Der Termin ist die Gruppe. Gruppenchat für die Gruppe, bei Serien über alle Wochen. Folgen in der App, gegenseitig heißt Freunde. Weiter keine Direktnachrichten. |

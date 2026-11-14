@@ -3,7 +3,6 @@ import ActionForm from '@/components/ActionForm'
 import { Card, Empty, Heading } from '@/components/ui'
 import { formatFull, formatRelative, formatShort } from '@/lib/format'
 import {
-  comments,
   counts,
   eventTitle,
   myRsvp,
@@ -12,6 +11,8 @@ import {
   type EventWithPlace,
 } from '@/lib/events'
 import { currentUser } from '@/lib/auth'
+import { audienceLabel } from '@/lib/audience'
+import { canDeleteMessage, chatCount, chatMessages, chatOf, isChatMember, markRead } from '@/lib/chat'
 import {
   cancelEventAction,
   commentAction,
@@ -29,17 +30,31 @@ const field =
 export default async function EventDetail({ event }: { event: EventWithPlace }) {
   const user = await currentUser()
 
-  const [going, people, thread, mine, alsoHere] = await Promise.all([
+  // Gruppenchat (E11, E21): nur wer dazugehoert, liest mit
+  const chat = chatOf(event)
+  const member = await isChatMember(event, user?.id)
+  const [going, people, thread, chatTotal, mine, alsoHere] = await Promise.all([
     counts(event.id),
     participants(event.id),
-    comments(event.id),
+    member ? chatMessages(chat) : Promise.resolve([]),
+    chatCount(chat),
     user ? myRsvp(event.id, user.id) : Promise.resolve(null),
     overlapping(event.place_id, new Date(event.starts_at), event.duration_min, event.id),
   ])
+  if (member && user) await markRead(user.id, chat)
+  const deletable = new Set(
+    (await Promise.all(thread.map(async (c) => ((await canDeleteMessage(event, c, user)) ? c.id : null)))).filter(Boolean),
+  )
 
   const attending = people.filter((p) => p.status === 'in')
   const waiting = people.filter((p) => p.status === 'waiting')
 
+  // Zielgruppe (E24)
+  const audience = audienceLabel({
+    for_genders: event.for_genders ?? null,
+    min_age: event.min_age ?? null,
+    max_age: event.max_age ?? null,
+  })
   const cancelled = event.status === 'cancelled'
   const past = new Date(event.starts_at).getTime() < Date.now() - event.duration_min * 60_000
   const isCreator = user?.id === event.creator_id
@@ -67,11 +82,16 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
           {formatFull(event.starts_at)} · {event.duration_min} Minuten
           {!past && !cancelled && <span className="ml-1">({formatRelative(event.starts_at)})</span>}
         </p>
+        {audience && <p className="mt-1 text-sm font-medium">{audience}</p>}
         <p className="mt-1 text-sm text-muted">
           {event.activity} · angelegt von{' '}
-          <Link href={`/nutzer/${event.creator_id}`} className="underline hover:text-ink">
-            {event.creator_name}
-          </Link>
+          {event.creator_id ? (
+            <Link href={`/nutzer/${event.creator_id}`} className="underline hover:text-ink">
+              {event.creator_name}
+            </Link>
+          ) : (
+            <span>{event.creator_name}</span>
+          )}
         </p>
       </div>
 
@@ -156,22 +176,38 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
 
           {/* --- Kommentarstrang (KONZEPT.md E11) --- */}
           <Card>
-            <Heading>Absprachen</Heading>
+            <Heading>Gruppenchat</Heading>
+            {chat.kind === 'series' && (
+              <p className="-mt-2 mb-3 text-xs text-muted">Ein Chat für alle Termine der Serie.</p>
+            )}
 
-            {thread.length === 0 ? (
+            {!member ? (
+              <Empty>
+                {chatTotal === 0
+                  ? 'Noch nichts geschrieben.'
+                  : chatTotal === 1
+                    ? 'Eine Nachricht.'
+                    : `${chatTotal} Nachrichten.`}{' '}
+                Wer zusagt, liest und schreibt mit.
+              </Empty>
+            ) : thread.length === 0 ? (
               <Empty>Noch nichts besprochen.</Empty>
             ) : (
               <ul className="space-y-3">
                 {thread.map((c) => (
                   <li key={c.id} className="rounded-lg bg-canvas px-3 py-2">
                     <div className="flex items-baseline justify-between gap-2">
-                      <Link href={`/nutzer/${c.user_id}`} className="text-sm font-medium hover:underline">
-                        {c.display_name}
-                      </Link>
+                      {c.user_id ? (
+                        <Link href={`/nutzer/${c.user_id}`} className="text-sm font-medium hover:underline">
+                          {c.display_name}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-medium text-muted">{c.display_name}</span>
+                      )}
                       <span className="text-xs text-muted">{formatShort(c.created_at)}</span>
                     </div>
                     <p className="mt-1 text-sm whitespace-pre-line">{c.body}</p>
-                    {(user?.id === c.user_id || user?.is_admin) && (
+                    {deletable.has(c.id) && (
                       <form action={deleteCommentAction} className="mt-1">
                         <input type="hidden" name="comment_id" value={c.id} />
                         <input type="hidden" name="event_id" value={event.id} />
@@ -185,7 +221,7 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
               </ul>
             )}
 
-            {user ? (
+            {member ? (
               <ActionForm action={commentAction} className="mt-4 space-y-2">
                 <input type="hidden" name="event_id" value={event.id} />
                 <textarea
@@ -202,14 +238,14 @@ export default async function EventDetail({ event }: { event: EventWithPlace }) 
                   Absenden
                 </button>
               </ActionForm>
-            ) : (
+            ) : !user ? (
               <p className="mt-4 text-sm text-muted">
                 <Link href="/anmelden" className="underline">
                   Anmelden
                 </Link>{' '}
-                um mitzureden.
+                und zusagen, um mitzureden.
               </p>
-            )}
+            ) : null}
           </Card>
         </div>
 

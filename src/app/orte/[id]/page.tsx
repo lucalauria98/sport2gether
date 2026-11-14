@@ -23,6 +23,7 @@ import {
   unfollowPlaceAction,
 } from '@/lib/actions'
 import { APP_NAME } from '@/lib/brand'
+import { maybeRefreshSeries } from '@/lib/series'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,6 +54,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PlacePage({ params, searchParams }: Props) {
+  // Serientermine nebenbei nachziehen (E13), hoechstens alle zehn Minuten
+  maybeRefreshSeries()
   const { id } = await params
   const { sport } = await searchParams
   const place = await getPlace(id)

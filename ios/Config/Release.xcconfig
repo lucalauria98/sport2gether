@@ -1,0 +1,3 @@
+// Release-Einstellungen. Nur das Team kommt aus der lokalen Datei, der Server
+// ist immer die oeffentliche Adresse aus project.yml.
+#include? "Team.xcconfig"

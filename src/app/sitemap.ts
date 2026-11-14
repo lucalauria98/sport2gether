@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [places, events] = await Promise.all([
     query<{ id: string; created_at: Date }>(
-      `select id, created_at from place where hidden_at is null order by created_at desc limit 45000`,
+      `select id, created_at from place where hidden_at is null and not is_meetpoint order by created_at desc limit 45000`,
     ),
     query<{ id: string; created_at: Date }>(
       `select id, created_at from event

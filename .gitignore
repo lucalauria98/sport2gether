@@ -10,3 +10,11 @@ next-env.d.ts
 scratch
 # Wird von scripts/copy-maplibre-worker.mjs aus node_modules erzeugt
 public/maplibre/
+# iOS: wird aus ios/project.yml erzeugt
+ios/*.xcodeproj
+ios/build/
+xcuserdata/
+DerivedData/
+ios/Config/Team.xcconfig
+ios/Config/Local.xcconfig
+ios/App/Info.plist

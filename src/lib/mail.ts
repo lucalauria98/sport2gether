@@ -39,13 +39,18 @@ async function transporter(): Promise<import('nodemailer').Transporter | null> {
   return globalForMail.__s2gMailer
 }
 
-export async function send(to: string, subject: string, body: string): Promise<MailStatus> {
+export async function send(
+  to: string,
+  subject: string,
+  body: string,
+  actorId: string | null = null,
+): Promise<MailStatus> {
   // Genau diese Zeile wird spaeter als versendet markiert. Ueber Adresse und
   // Betreff zu gehen waere falsch: zwei gleiche Betreffs an dieselbe Person
   // kommen vor, etwa zwei Absagen.
   const row = await queryOne<{ id: string }>(
-    'insert into outbox (to_email, subject, body) values ($1, $2, $3) returning id',
-    [to, subject, body],
+    'insert into outbox (to_email, subject, body, actor_id) values ($1, $2, $3, $4) returning id',
+    [to, subject, body, actorId],
   )
 
   const tx = await transporter()

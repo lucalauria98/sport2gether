@@ -21,6 +21,10 @@ export type Subscription = {
   lon: number | null
   radius_m: number | null
   activities: string[]
+  /** Name der Gegend aus der App ("Zuhause"), sonst leer */
+  label: string | null
+  /** 'web' oder 'app' */
+  origin: string
   created_at: Date
 }
 
@@ -88,6 +92,8 @@ export async function subscribersForEvent(ev: {
   lat: number
   lon: number
   activityKey: string | null
+  /** Kategorie des Termins (E23) */
+  category?: string | null
   exclude: string
 }): Promise<string[]> {
   const rows = await query<{ user_id: string }>(
@@ -106,10 +112,11 @@ export async function subscribersForEvent(ev: {
           )
         )
         and (
-          cardinality(s.activities) = 0
+          (cardinality(s.activities) = 0 and cardinality(s.categories) = 0)
           or ($4::text is not null and $4::text = any(s.activities))
+          or ($6::text is not null and $6::text = any(s.categories))
         )`,
-    [ev.place_id, ev.lat, ev.lon, ev.activityKey, ev.exclude],
+    [ev.place_id, ev.lat, ev.lon, ev.activityKey, ev.exclude, ev.category ?? null],
   )
   return rows.map((r) => r.user_id)
 }

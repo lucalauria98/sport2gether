@@ -6,7 +6,8 @@ import { formatFull } from './format'
 export type EventRow = {
   id: string
   place_id: string
-  creator_id: string
+  /** Leer, wenn das Konto des Erstellers geloescht wurde. */
+  creator_id: string | null
   activity: string
   title: string | null
   description: string | null
@@ -19,10 +20,21 @@ export type EventRow = {
   status: 'active' | 'cancelled'
   cancel_reason: string | null
   created_at: Date
+  /** Teil einer Serie (E13), sonst leer */
+  series_id: string | null
+  series_index: number | null
+  /** Kategorie (E23), leer bei aelteren Terminen */
+  category?: string | null
+  /** Zielgruppe (E24), leer heisst fuer alle */
+  for_genders?: string[] | null
+  min_age?: number | null
+  max_age?: number | null
 }
 
 export type EventWithPlace = EventRow & {
   place_name: string
+  /** Frei gewaehlter Treffpunkt statt Sportplatz (E20) */
+  place_is_meetpoint?: boolean
   place_lat: number
   place_lon: number
   creator_name: string
@@ -35,16 +47,22 @@ export type Participant = {
   status: 'in' | 'waiting' | 'out'
   message: string | null
   queued_at: Date
+  /** Nach dem Termin bestaetigt (E22): da, nicht da, oder noch offen */
+  attended?: boolean | null
 }
 
 export type CommentRow = {
   id: string
-  user_id: string
+  /** Leer, wenn das Konto geloescht wurde. */
+  user_id: string | null
   display_name: string
   photo_url: string | null
   body: string
   created_at: Date
 }
+
+/** Anzeigename fuer Autoren, deren Konto geloescht wurde. */
+export const DELETED_ACCOUNT = 'Gelöschtes Konto'
 
 export function newSlug(): string {
   return randomBytes(9).toString('base64url')
@@ -52,10 +70,11 @@ export function newSlug(): string {
 
 const WITH_PLACE = `
   select e.*, p.name as place_name, p.lat as place_lat, p.lon as place_lon,
-         u.display_name as creator_name
+         p.is_meetpoint as place_is_meetpoint,
+         coalesce(u.display_name, '${DELETED_ACCOUNT}') as creator_name
     from event e
     join place p on p.id = e.place_id
-    join app_user u on u.id = e.creator_id
+    left join app_user u on u.id = e.creator_id
 `
 
 export async function getEvent(id: string): Promise<EventWithPlace | null> {
@@ -94,9 +113,32 @@ export async function pastAtPlace(placeId: string, limit = 10): Promise<EventWit
 export async function upcomingEvents(limit = 25): Promise<EventWithPlace[]> {
   return query<EventWithPlace>(
     `${WITH_PLACE} where e.visibility = 'public' and e.status = 'active'
+       and p.hidden_at is null
        and e.starts_at > now() - interval '3 hours'
      order by e.starts_at limit $1`,
     [limit],
+  )
+}
+
+/**
+ * Kommende oeffentliche Termine in einem Rechteck, fuer "In deiner Naehe".
+ * Die genaue Pruefung auf den Umkreis macht areas.ts.
+ */
+export async function upcomingInBBox(
+  south: number,
+  north: number,
+  west: number,
+  east: number,
+  limit = 500,
+): Promise<EventWithPlace[]> {
+  return query<EventWithPlace>(
+    `${WITH_PLACE} where e.visibility = 'public' and e.status = 'active'
+       and p.hidden_at is null
+       -- Nur laufende und kommende, zu vergangenen kann man nicht zusagen
+       and e.starts_at + make_interval(mins => e.duration_min) > now()
+       and p.lat between $1 and $2 and p.lon between $3 and $4
+     order by e.starts_at limit $5`,
+    [south, north, west, east, limit],
   )
 }
 
@@ -127,7 +169,7 @@ export async function overlapping(
 
 export async function participants(eventId: string): Promise<Participant[]> {
   return query<Participant>(
-    `select r.user_id, u.display_name, u.photo_url, r.status, r.message, r.queued_at
+    `select r.user_id, u.display_name, u.photo_url, r.status, r.message, r.queued_at, r.attended
        from rsvp r join app_user u on u.id = r.user_id
       where r.event_id = $1 and r.status <> 'out'
       order by case r.status when 'in' then 0 else 1 end, r.queued_at`,
@@ -146,8 +188,9 @@ export async function myRsvp(eventId: string, userId: string): Promise<Participa
 
 export async function comments(eventId: string): Promise<CommentRow[]> {
   return query<CommentRow>(
-    `select c.id, c.user_id, u.display_name, u.photo_url, c.body, c.created_at
-       from comment c join app_user u on u.id = c.user_id
+    `select c.id, c.user_id, coalesce(u.display_name, '${DELETED_ACCOUNT}') as display_name,
+            u.photo_url, c.body, c.created_at
+       from comment c left join app_user u on u.id = c.user_id
       where c.event_id = $1 and c.deleted_at is null
       order by c.created_at`,
     [eventId],
@@ -172,6 +215,7 @@ export async function joinEvent(
   const ev = await getEvent(eventId)
   if (!ev) throw new Error('Dieses Event gibt es nicht.')
   if (ev.status === 'cancelled') throw new Error('Dieses Event wurde abgesagt.')
+  if (hasEnded(ev)) throw new Error('Dieser Termin ist schon vorbei.')
 
   const others = await queryOne<{ n: number }>(
     `select count(*)::int as n from rsvp
@@ -250,6 +294,43 @@ export async function promoteFromWaitlist(eventId: string): Promise<number> {
   }
 
   return promoted.length
+}
+
+/** Ist der Termin schon zu Ende? */
+export function hasEnded(
+  ev: Pick<EventRow, 'starts_at' | 'duration_min'>,
+  now: number = Date.now(),
+): boolean {
+  return new Date(ev.starts_at).getTime() + ev.duration_min * 60_000 < now
+}
+
+/**
+ * Termine einer Person: selbst angelegt, zugesagt oder auf der Warteliste.
+ * Kommende und gerade laufende, auch abgesagte, damit man die Absage sieht.
+ */
+export async function myEvents(
+  userId: string,
+): Promise<(EventWithPlace & { my_status: 'in' | 'waiting' | 'out' | null })[]> {
+  return query(
+    `select e.*, p.name as place_name, p.lat as place_lat, p.lon as place_lon,
+            coalesce(u.display_name, '${DELETED_ACCOUNT}') as creator_name,
+            r.status as my_status
+       from event e
+       join place p on p.id = e.place_id
+       left join app_user u on u.id = e.creator_id
+       left join rsvp r on r.event_id = e.id and r.user_id = $1
+      where (e.creator_id = $1 or r.status in ('in', 'waiting'))
+        and p.hidden_at is null
+        and e.starts_at > now() - interval '3 hours'
+      order by e.starts_at
+      limit 100`,
+    [userId],
+  )
+}
+
+/** Adresse zum Teilen. Termine "nur mit Link" haben eine geheime (E6). */
+export function sharePath(ev: Pick<EventRow, 'id' | 'visibility' | 'share_slug'>): string {
+  return ev.visibility === 'link' ? `/e/${ev.share_slug}` : `/events/${ev.id}`
 }
 
 export function eventTitle(ev: Pick<EventRow, 'title' | 'activity'>): string {

@@ -68,9 +68,30 @@ export const FEATURES: readonly Feature[] = [
   { key: 'reiten', label: 'Reitplatz', emoji: '🐎', color: '#7c2d12', secondary: true },
 ] as const
 
-export type Activity = { key: string; label: string; emoji: string }
+/**
+ * Kategorien (KONZEPT.md E23): Die App ist fuer Freizeit allgemein, nicht
+ * nur fuer Sport. Jede Aktivitaet gehoert zu genau einer Kategorie, ein
+ * Termin mit frei eingetragener Aktivitaet bekommt seine Kategorie beim
+ * Anlegen. Gegenden und die Startseite filtern danach.
+ */
+export type Category = { key: string; label: string; emoji: string }
 
-export const ACTIVITIES: readonly Activity[] = [
+export const CATEGORIES: readonly Category[] = [
+  { key: 'sport', label: 'Sport', emoji: '⚽' },
+  { key: 'essen', label: 'Kaffee und Essen', emoji: '☕' },
+  { key: 'spiele', label: 'Spiele', emoji: '🎲' },
+  { key: 'kultur', label: 'Kultur und Ausgehen', emoji: '🎭' },
+  { key: 'draussen', label: 'Draußen', emoji: '🌳' },
+  { key: 'glaube', label: 'Glaube', emoji: '🙏' },
+  { key: 'lernen', label: 'Sprachen und Lernen', emoji: '💬' },
+  { key: 'kreativ', label: 'Kreativ und Musik', emoji: '🎨' },
+  { key: 'familie', label: 'Familie und Kinder', emoji: '🧸' },
+] as const
+
+export type Activity = { key: string; label: string; emoji: string; category: string }
+
+/** Sportarten, alle in der Kategorie Sport ausser den hier genannten. */
+const SPORT_ACTIVITIES: readonly Omit<Activity, 'category'>[] = [
   { key: 'fussball', label: 'Fußball', emoji: '⚽' },
   { key: 'basketball', label: 'Basketball', emoji: '🏀' },
   { key: 'volleyball', label: 'Volleyball', emoji: '🏐' },
@@ -104,6 +125,64 @@ export const ACTIVITIES: readonly Activity[] = [
   { key: 'bowling', label: 'Bowling', emoji: '🎳' },
   { key: 'eislaufen', label: 'Eislaufen', emoji: '⛸️' },
 ] as const
+
+const NOT_SPORT: Record<string, string> = { walking: 'draussen', wandern: 'draussen', schach: 'spiele' }
+
+/** Freizeit ausser Sport (E23). Schluessel einmalig, auch gegenueber Sport. */
+const LEISURE_ACTIVITIES: readonly Activity[] = [
+  { key: 'kaffee', label: 'Kaffee', emoji: '☕', category: 'essen' },
+  { key: 'fruehstueck', label: 'Frühstück und Brunch', emoji: '🥐', category: 'essen' },
+  { key: 'essen_gehen', label: 'Essen gehen', emoji: '🍽️', category: 'essen' },
+  { key: 'kochen', label: 'Zusammen kochen', emoji: '🍳', category: 'essen' },
+  { key: 'feierabendbier', label: 'Feierabendbier', emoji: '🍺', category: 'essen' },
+  { key: 'brettspiele', label: 'Brettspiele', emoji: '🎲', category: 'spiele' },
+  { key: 'karten', label: 'Karten spielen', emoji: '🃏', category: 'spiele' },
+  { key: 'quiz', label: 'Quiz und Pubquiz', emoji: '❓', category: 'spiele' },
+  { key: 'videospiele', label: 'Videospiele', emoji: '🎮', category: 'spiele' },
+  { key: 'kino', label: 'Kino', emoji: '🎬', category: 'kultur' },
+  { key: 'konzert', label: 'Konzert', emoji: '🎵', category: 'kultur' },
+  { key: 'museum', label: 'Museum und Ausstellung', emoji: '🖼️', category: 'kultur' },
+  { key: 'theater', label: 'Theater', emoji: '🎭', category: 'kultur' },
+  { key: 'ausgehen', label: 'Ausgehen und Party', emoji: '🪩', category: 'kultur' },
+  { key: 'picknick', label: 'Picknick', emoji: '🧺', category: 'draussen' },
+  { key: 'grillen', label: 'Grillen', emoji: '🔥', category: 'draussen' },
+  { key: 'gassi', label: 'Gassi gehen', emoji: '🐕', category: 'draussen' },
+  { key: 'gebet', label: 'Gebet und Andacht', emoji: '🙏', category: 'glaube' },
+  { key: 'glaubensgespraech', label: 'Glaubensgespräch und Lesekreis', emoji: '📖', category: 'glaube' },
+  { key: 'meditation', label: 'Meditation', emoji: '🕯️', category: 'glaube' },
+  { key: 'sprachtausch', label: 'Sprachtausch', emoji: '🗣️', category: 'lernen' },
+  { key: 'lerngruppe', label: 'Lerngruppe', emoji: '📚', category: 'lernen' },
+  { key: 'buchclub', label: 'Buchclub', emoji: '📕', category: 'lernen' },
+  { key: 'coworking', label: 'Coworking', emoji: '💻', category: 'lernen' },
+  { key: 'musik', label: 'Musik machen', emoji: '🎸', category: 'kreativ' },
+  { key: 'singen', label: 'Singen und Chor', emoji: '🎤', category: 'kreativ' },
+  { key: 'malen', label: 'Malen und Zeichnen', emoji: '🎨', category: 'kreativ' },
+  { key: 'handarbeit', label: 'Stricken und Handarbeit', emoji: '🧶', category: 'kreativ' },
+  { key: 'fotografie', label: 'Fotografieren', emoji: '📷', category: 'kreativ' },
+  { key: 'spielplatz', label: 'Spielplatz-Treffen', emoji: '🧒', category: 'familie' },
+  { key: 'krabbelgruppe', label: 'Krabbelgruppe', emoji: '👶', category: 'familie' },
+  { key: 'familienausflug', label: 'Familienausflug', emoji: '🚸', category: 'familie' },
+]
+
+export const ACTIVITIES: readonly Activity[] = [
+  ...SPORT_ACTIVITIES.map((a) => ({ ...a, category: NOT_SPORT[a.key] ?? 'sport' })),
+  ...LEISURE_ACTIVITIES,
+]
+
+const CATEGORY_BY_KEY = new Map(CATEGORIES.map((c) => [c.key, c]))
+
+export function isCategoryKey(key: string): boolean {
+  return CATEGORY_BY_KEY.has(key)
+}
+
+export function categoryLabel(key: string): string {
+  return CATEGORY_BY_KEY.get(key)?.label ?? key
+}
+
+/** Kategorie einer Aktivitaet, null wenn sie nicht in der Liste steht. */
+export function categoryOf(activityKey: string | null): string | null {
+  return activityKey ? (ACTIVITY_BY_KEY.get(activityKey)?.category ?? null) : null
+}
 
 const FEATURE_BY_KEY = new Map(FEATURES.map((f) => [f.key, f]))
 const ACTIVITY_BY_KEY = new Map(ACTIVITIES.map((a) => [a.key, a]))
@@ -170,6 +249,15 @@ export function featuresForActivity(activityKey: string): string[] {
   const mapped = ACTIVITY_FEATURES[activityKey]
   if (mapped) return mapped.filter((k) => FEATURE_BY_KEY.has(k))
   return FEATURE_BY_KEY.has(activityKey) ? [activityKey] : []
+}
+
+/**
+ * Aktivitaeten, die zur Ausstattung eines Ortes passen. Nur ein Vorschlag
+ * fuer das Formular: die Aktivitaet bleibt frei (E4), Yoga auf dem
+ * Fussballplatz ist erlaubt.
+ */
+export function activitiesForFeatures(features: string[]): Activity[] {
+  return ACTIVITIES.filter((a) => featuresForActivity(a.key).some((f) => features.includes(f)))
 }
 
 /** Ausstattungen fuer die erste Reihe der Filterleiste. */

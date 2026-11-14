@@ -8,8 +8,10 @@ import { queryOne } from './db'
 export const LIMITS = {
   place: { max: 5, windowHours: 24, label: 'neue Orte', per: 'Tag' },
   event: { max: 10, windowHours: 24, label: 'Termine', per: 'Tag' },
-  comment: { max: 30, windowHours: 1, label: 'Kommentare', per: 'Stunde' },
+  // Gruppenchat (E21): ein lebhafter Chat braucht mehr als ein Kommentarstrang
+  comment: { max: 60, windowHours: 1, label: 'Nachrichten', per: 'Stunde' },
   report: { max: 20, windowHours: 24, label: 'Meldungen', per: 'Tag' },
+  feedback: { max: 10, windowHours: 24, label: 'Ideen', per: 'Tag' },
 } as const
 
 export type LimitKind = keyof typeof LIMITS
@@ -17,15 +19,19 @@ export type LimitKind = keyof typeof LIMITS
 // Feste SQL-Texte, nichts davon kommt von aussen.
 const COUNT_SQL: Record<LimitKind, string> = {
   place: `select count(*)::int as n from place
-           where created_by = $1 and source = 'user'
+           where created_by = $1 and source = 'user' and not is_meetpoint
              and created_at > now() - make_interval(hours => $2)`,
+  // Von einer Serie erzeugte Termine zaehlen nicht, nur der erste (E13).
   event: `select count(*)::int as n from event
-           where creator_id = $1 and created_at > now() - make_interval(hours => $2)`,
+           where creator_id = $1 and coalesce(series_index, 0) = 0
+             and created_at > now() - make_interval(hours => $2)`,
   // Geloeschte Kommentare zaehlen mit, sonst waere die Grenze umgehbar.
   comment: `select count(*)::int as n from comment
              where user_id = $1 and created_at > now() - make_interval(hours => $2)`,
   report: `select count(*)::int as n from report
             where reporter_id = $1 and created_at > now() - make_interval(hours => $2)`,
+  feedback: `select count(*)::int as n from feedback
+              where user_id = $1 and created_at > now() - make_interval(hours => $2)`,
 }
 
 /** Verstaendliche Meldung, wenn die Grenze erreicht ist. */

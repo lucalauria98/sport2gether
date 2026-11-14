@@ -40,6 +40,11 @@ create table if not exists login_token (
 );
 -- IP-Adresse der Anfrage, fuer die Begrenzung der Anmeldelinks
 alter table login_token add column if not exists ip text;
+-- Sechsstelliger Code fuer die App, in derselben Mail wie der Link. Nur der
+-- Hash steht hier, damit er nicht im Klartext in Sicherungen landet.
+-- Nach fuenf Fehlversuchen gilt der Code nicht mehr.
+alter table login_token add column if not exists code_hash text;
+alter table login_token add column if not exists code_attempts integer not null default 0;
 create index if not exists login_token_email_idx on login_token(email, created_at);
 create index if not exists login_token_ip_idx on login_token(ip, created_at);
 
@@ -149,6 +154,12 @@ alter table place_member add column if not exists lon double precision;
 -- Leer bei Einzelobjekten und Nutzer-Orten.
 alter table place add column if not exists outline jsonb;
 
+-- Treffpunkt (KONZEPT.md E20): ein frei gewaehlter Punkt fuer einen Termin,
+-- etwa eine Wiese oder jemandes Wohnung. Kein Sportplatz: erscheint nicht auf
+-- der Karte aller Orte, nicht in der Suche und nicht in der Sitemap, nur ueber
+-- seine Termine.
+alter table place add column if not exists is_meetpoint boolean not null default false;
+
 -- Hat ein Mensch die Ausstattung korrigiert, laesst der Import sie in Ruhe.
 -- Sonst kaeme der falsche zweite Fussballplatz beim naechsten Lauf zurueck.
 alter table place add column if not exists features_edited boolean not null default false;
@@ -170,6 +181,12 @@ create table if not exists subscription (
   check (place_id is not null or (lat is not null and lon is not null and radius_m is not null))
 );
 create index if not exists subscription_user_idx on subscription(user_id);
+-- Gegenden aus der App ("Zuhause", "Arbeit"): Name und Herkunft. Die App
+-- ersetzt beim Speichern nur ihre eigenen Abos (origin = 'app'), die der
+-- Webseite bleiben. Punkte aus der App sind auf zwei Stellen gerundet
+-- (etwa 1 km), es ist ein selbst gewaehlter Ort, kein Aufenthalt (L4).
+alter table subscription add column if not exists label text;
+alter table subscription add column if not exists origin text not null default 'web';
 create index if not exists subscription_place_idx on subscription(place_id);
 
 -- ---------------------------------------------------------------------------
@@ -200,6 +217,9 @@ create table if not exists notification (
   read_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+-- actor_id: die Person, die das ausgeloest hat ("Anna hat einen Termin angelegt").
+-- Wird ihr Konto geloescht, verschwindet auch die Benachrichtigung ueber sie.
+alter table notification add column if not exists actor_id uuid references app_user(id) on delete cascade;
 create index if not exists notification_user_idx on notification(user_id, read_at, created_at desc);
 
 -- ---------------------------------------------------------------------------
@@ -235,7 +255,7 @@ create index if not exists outbound_click_place_idx on outbound_click(place_id);
 create table if not exists event (
   id                uuid primary key default gen_random_uuid(),
   place_id          uuid not null references place(id) on delete cascade,
-  creator_id        uuid not null references app_user(id) on delete cascade,
+  creator_id        uuid references app_user(id) on delete set null,
   activity          text not null,
   title             text,
   description       text,
@@ -251,6 +271,63 @@ create table if not exists event (
 );
 create index if not exists event_place_time_idx on event(place_id, starts_at);
 create index if not exists event_time_idx on event(starts_at);
+
+-- Konto loeschen (DSGVO Art. 17): Termine der Person bleiben ohne Ersteller
+-- stehen, damit Absagen und Verweise darauf nicht ins Leere laufen. Fuer
+-- Datenbanken, die vor dieser Aenderung angelegt wurden.
+alter table event alter column creator_id drop not null;
+alter table event drop constraint if exists event_creator_id_fkey;
+alter table event add constraint event_creator_id_fkey
+  foreign key (creator_id) references app_user(id) on delete set null;
+
+-- ---------------------------------------------------------------------------
+-- Serien (KONZEPT.md E13): "jeden Dienstag", "jeden zweiten Dienstag".
+--
+-- Die Serie ist die Vorlage. Sie erzeugt immer nur die naechsten zwei Termine,
+-- jeder ist ein normales Event mit eigener Zusagenliste. series_index zaehlt
+-- die Termine ab 0, damit ein einzeln verschobener Termin nicht doppelt
+-- entsteht. Die Uhrzeit gilt in time_zone, auch ueber die Zeitumstellung.
+-- ---------------------------------------------------------------------------
+create table if not exists series (
+  id                uuid primary key default gen_random_uuid(),
+  place_id          uuid not null references place(id) on delete cascade,
+  creator_id        uuid references app_user(id) on delete set null,
+  activity          text not null,
+  title             text,
+  description       text,
+  first_starts_at   timestamptz not null,
+  time_zone         text not null default 'Europe/Berlin',
+  interval_weeks    integer not null default 1 check (interval_weeks in (1, 2)),
+  duration_min      integer not null check (duration_min > 0),
+  max_participants  integer,
+  min_participants  integer,
+  status            text not null default 'active' check (status in ('active', 'paused', 'ended')),
+  -- Nach einer Selbstpause zaehlen nur Termine ab dem Neustart
+  resumed_at        timestamptz,
+  created_at        timestamptz not null default now()
+);
+-- Mehrere Wochentage (ISO 1 = Montag bis 7 = Sonntag), etwa Montag und
+-- Dienstag. Leer heisst: nur der Wochentag des ersten Termins.
+alter table series add column if not exists weekdays integer[];
+-- Wiederholen wie im Kalender (E13, ergaenzt 2026-11-13): taeglich,
+-- woechentlich, monatlich, jaehrlich, alle N Einheiten, optional mit Ende.
+-- every leer heisst: interval_weeks (aeltere Serien, nur woechentlich).
+alter table series add column if not exists freq text not null default 'weekly';
+alter table series add column if not exists every integer;
+-- Monatlich und jaehrlich: 'day' am gleichen Tag, 'nth' am n-ten Wochentag
+-- (erster Samstag), 'last' am letzten Wochentag des Monats.
+alter table series add column if not exists month_rule text;
+-- Letzter Tag der Wiederholung in Ortszeit, 'YYYY-MM-DD', leer ohne Ende
+alter table series add column if not exists until_date text;
+
+create index if not exists series_status_idx on series(status);
+-- Serien "nur mit Link" erzeugen auch nur solche Termine
+alter table series add column if not exists visibility text not null default 'public';
+
+alter table event add column if not exists series_id uuid references series(id) on delete set null;
+alter table event add column if not exists series_index integer;
+create unique index if not exists event_series_index_idx on event(series_id, series_index)
+  where series_id is not null;
 
 -- ---------------------------------------------------------------------------
 -- Zusagen mit Warteliste (KONZEPT.md E12)
@@ -271,18 +348,57 @@ create table if not exists rsvp (
 );
 create index if not exists rsvp_event_idx on rsvp(event_id, status, queued_at);
 
+-- Vertrauen (KONZEPT.md E22): War die Person wirklich da? Bestaetigt nach
+-- dem Termin von der Person, die ihn angelegt hat. Leer: noch offen.
+alter table rsvp add column if not exists attended boolean;
+
+-- Abzeichen nach einem gemeinsamen Termin, nur positiv (E22). Je Termin,
+-- Person und Art hoechstens eins.
+create table if not exists kudos (
+  event_id    uuid not null references event(id) on delete cascade,
+  from_user   uuid not null references app_user(id) on delete cascade,
+  to_user     uuid not null references app_user(id) on delete cascade,
+  kind        text not null check (kind in ('zuverlaessig', 'freundlich', 'puenktlich')),
+  created_at  timestamptz not null default now(),
+  primary key (event_id, from_user, to_user, kind),
+  check (from_user <> to_user)
+);
+create index if not exists kudos_to_idx on kudos(to_user);
+
 -- ---------------------------------------------------------------------------
 -- Kommentarstrang pro Event (KONZEPT.md E11)
 -- ---------------------------------------------------------------------------
 create table if not exists comment (
   id          uuid primary key default gen_random_uuid(),
   event_id    uuid not null references event(id) on delete cascade,
-  user_id     uuid not null references app_user(id) on delete cascade,
+  user_id     uuid references app_user(id) on delete set null,
   body        text not null,
   deleted_at  timestamptz,
   created_at  timestamptz not null default now()
 );
 create index if not exists comment_event_idx on comment(event_id, created_at);
+
+-- Gruppenchat (KONZEPT.md E11, E21). Bei einer Serie gehoert der Chat der
+-- Serie und bleibt ueber alle Wochen derselbe, dann ist event_id leer.
+alter table comment add column if not exists series_id uuid references series(id) on delete cascade;
+alter table comment alter column event_id drop not null;
+create index if not exists comment_series_idx on comment(series_id, created_at);
+
+-- Bis wann jemand einen Chat gelesen hat, fuer die Zahl neuer Nachrichten.
+-- chat ist 'e:<termin>' oder 's:<serie>'.
+create table if not exists chat_read (
+  user_id  uuid not null references app_user(id) on delete cascade,
+  chat     text not null,
+  read_at  timestamptz not null default now(),
+  primary key (user_id, chat)
+);
+
+-- Kommentare bleiben nach dem Loeschen eines Kontos stehen, ohne Autor
+-- (Anzeige: "Geloeschtes Konto"). Fuer aeltere Datenbanken.
+alter table comment alter column user_id drop not null;
+alter table comment drop constraint if exists comment_user_id_fkey;
+alter table comment add constraint comment_user_id_fkey
+  foreign key (user_id) references app_user(id) on delete set null;
 
 -- ---------------------------------------------------------------------------
 -- Meldungen (KONZEPT.md E11: Pflicht, sobald Nutzer Text erzeugen koennen)
@@ -310,3 +426,39 @@ create table if not exists outbox (
   sent_at     timestamptz,
   created_at  timestamptz not null default now()
 );
+alter table outbox add column if not exists actor_id uuid references app_user(id) on delete cascade;
+
+-- ---------------------------------------------------------------------------
+-- Ideen und Feedback aus der App. Wird gesammelt und in Schueben ausgewertet
+-- (npm run feedback), nicht einzeln beantwortet.
+-- ---------------------------------------------------------------------------
+create table if not exists feedback (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid references app_user(id) on delete set null,
+  text         text not null,
+  app_version  text,
+  handled_at   timestamptz,
+  created_at   timestamptz not null default now()
+);
+create index if not exists feedback_open_idx on feedback(handled_at, created_at);
+
+-- ---------------------------------------------------------------------------
+-- Freizeit statt nur Sport (KONZEPT.md E23): Kategorie des Termins, Abos
+-- und Gegenden auch nach Kategorien.
+-- ---------------------------------------------------------------------------
+alter table event add column if not exists category text;
+alter table series add column if not exists category text;
+alter table subscription add column if not exists categories text[] not null default '{}';
+
+-- Zielgruppe (E24): leer heisst fuer alle
+alter table event add column if not exists for_genders text[];
+alter table event add column if not exists min_age integer;
+alter table event add column if not exists max_age integer;
+alter table series add column if not exists for_genders text[];
+alter table series add column if not exists min_age integer;
+alter table series add column if not exists max_age integer;
+
+-- Angaben zur Person, freiwillig, nur fuer Termine mit Zielgruppe. Andere
+-- sehen sie nicht.
+alter table app_user add column if not exists gender text check (gender in ('female', 'male', 'diverse'));
+alter table app_user add column if not exists birth_year integer;

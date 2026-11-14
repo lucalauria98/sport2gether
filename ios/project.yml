@@ -1,0 +1,107 @@
+# Xcode-Projekt fuer XcodeGen. Die .xcodeproj wird daraus erzeugt und nicht
+# eingecheckt: cd ios && xcodegen generate
+#
+# Der Name der App steht nur in APP_DISPLAY_NAME (siehe unten). Umbenennen am
+# Starttag ist damit eine Zeile, wie bei der Webseite.
+name: App
+
+options:
+  bundleIdPrefix: de.lucalauria
+  # Die App ist deutsch. Ohne das zeigt iOS Wochentage und Systemknoepfe
+  # ("Cancel") auf Englisch, auch auf einem deutschen iPhone.
+  developmentLanguage: de
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    APP_DISPLAY_NAME: trovafit
+    # Unsichtbar fuer Nutzer, bleibt auch nach einer Umbenennung gleich.
+    PRODUCT_BUNDLE_IDENTIFIER: de.lucalauria.sport2gether
+  configs:
+    # Server, mit dem die App spricht. Debug: der lokale Entwicklungsserver
+    # (npm run dev). Release: die oeffentliche Adresse aus Vercel.
+    Debug:
+      API_BASE_URL: http://localhost:3000
+    Release:
+      API_BASE_URL: https://sport2gether.vercel.app
+
+targets:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    # Ueberschreiben die Werte oben, siehe Config/Debug.xcconfig
+    configFiles:
+      Debug: Config/Debug.xcconfig
+      Release: Config/Release.xcconfig
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        APIBaseURL: $(API_BASE_URL)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        # Erlaubt http nur im lokalen Netz, damit Debug gegen npm run dev geht.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: In der Entwicklung spricht die App mit dem Server auf deinem Mac.
+        # Nur einmal beim Festlegen einer Gegend, gerundet gespeichert (L4)
+        NSLocationWhenInUseUsageDescription: Damit wir dir Termine in deiner Nähe zeigen. Der Ort wird nur einmal bestimmt und auf etwa einen Kilometer gerundet.
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+
+  AppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: AppTests
+    dependencies:
+      - target: App
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Bedient die App im Simulator gegen den lokalen Server (npm run dev ohne
+  # SMTP_URL). Eigenes Schema, damit die Pruefung auf GitHub sie nicht faehrt.
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AppUITests
+    dependencies:
+      - target: App
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  App:
+    build:
+      targets:
+        App: all
+        AppTests: [test]
+    test:
+      targets:
+        - AppTests
+  AppUITests:
+    build:
+      targets:
+        App: all
+        AppUITests: [test]
+    test:
+      targets:
+        - AppUITests

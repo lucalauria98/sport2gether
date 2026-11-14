@@ -2,57 +2,42 @@
 
 # Arbeitsweise
 
-Gilt für jede Sitzung, auch für Claude in GitHub Actions, wenn es ein Issue
-bearbeitet.
+Gilt auch für Claude in GitHub Actions.
 
-## Erst lesen
+- [KONZEPT.md](KONZEPT.md) ist bindend (Leitsätze, Entscheidungen, Abschnitt 1.1
+  für den eingefrorenen Umfang der iPhone-App). Widerspricht ein Issue dem
+  Konzept: im Issue fragen, nicht bauen.
+- Deutsch in Oberfläche, Commits, Doku und Issues. Code-Kommentare ohne Umlaute.
+- Keine Anbieterbindung: Datenbank nur über `src/lib/db.ts`, Mail nur über
+  `src/lib/mail.ts`. Rechte und Prüfregeln im Servercode, nie in der Datenbank
+  und nie nur in der App.
+- `src/lib/schema.sql` läuft bei jedem `npm run db:migrate` komplett, also nur
+  idempotente Änderungen.
+- Der Name der App steht nur in `src/lib/brand.ts` und `ios/project.yml`
+  (`APP_DISPLAY_NAME`).
+- Neue Abhängigkeit nur mit Begründung im Pull Request.
+- Rechtstexte nie erfinden, nur Platzhalter.
 
-- [KONZEPT.md](KONZEPT.md): Leitsätze L1 bis L5 und Entscheidungen E1 bis E17.
-  Wer dagegen baut, baut falsch. Steht ein Issue im Widerspruch zum Konzept,
-  im Issue nachfragen statt bauen.
-- [ROADMAP.md](ROADMAP.md): Was in welche Version gehört.
-- Die Anleitung zur installierten Next.js-Version in
-  `node_modules/next/dist/docs/` (siehe AGENTS.md).
+## iPhone-App
 
-## Regeln für den Code
-
-- **Sprache:** Oberfläche, Commits, Doku und Issues auf Deutsch. Kommentare im
-  Code ohne Umlaute (`ae`, `oe`, `ue`), wie im Bestand.
-- **Keine Anbieterbindung** (KONZEPT.md Abschnitt 7): Datenbank nur über
-  `src/lib/db.ts`, Mail nur über `src/lib/mail.ts`. Kein Supabase-, Vercel-
-  oder Brevo-spezifisches Feature.
-- **Rechteprüfung im Anwendungscode**, nicht in der Datenbank.
-- **Schema:** Änderungen in `src/lib/schema.sql`, und zwar idempotent
-  (`create table if not exists`, `alter table ... add column if not exists`).
-  Das Skript läuft bei jedem `npm run db:migrate` komplett.
-- **Der Name** der App steht nur in `src/lib/brand.ts`. Nirgends sonst
-  hart eintragen.
-- **Keine neue Abhängigkeit** ohne Begründung im Pull Request.
-- **Rechtstexte nie erfinden.** Impressum, Datenschutz und Nutzungsbedingungen
-  bekommen Platzhalter, den Text liefert ein Mensch.
+- Spricht nur über `APIClient` mit `/api/v1`. Jeder Endpunkt steht in
+  `docs/api.md`, das ist der Vertrag. Die App zeigt Fehlertexte des Servers an.
+- `ios/App.xcodeproj` wird aus `ios/project.yml` erzeugt (`xcodegen generate`)
+  und nie eingecheckt.
+- Claude in GitHub Actions kann sie nicht bauen (Linux). Die Prüfung `iOS`
+  baut auf macOS; ist sie rot, den Fehler aus ihrem Protokoll beheben.
 
 ## Vor jedem Commit
 
-```
-npm run typecheck
-npm run selftest
-npm run build
-```
-
-Alle drei müssen grün sein. Neue Kernlogik bekommt eine Prüfung in
-`scripts/selftest.ts`.
+`npm run typecheck`, `npm run selftest`, `npm run build` müssen grün sein. Neue
+Kernlogik bekommt eine Prüfung in `scripts/selftest.ts`.
 
 ## Abschluss eines Issues
 
-1. Eintrag in [CHANGELOG.md](CHANGELOG.md) unter `[Unreleased]`, im Stil der
-   bestehenden Einträge: was sich für Nutzer ändert, nicht welche Datei.
-2. Status in [ROADMAP.md](ROADMAP.md) auf ✅ setzen, falls die Funktion dort
-   steht.
-3. **Pull Request selbst öffnen** mit `gh pr create`, Titel wie das Issue,
-   `Closes #<Nummer>` in der Beschreibung und darunter in zwei, drei Sätzen,
-   was man in der Vorschau ausprobieren kann. Der Mensch prüft vom Handy aus,
-   also konkret: "Auf /anmelden viermal hintereinander anfordern, beim
-   vierten Mal erscheint ...". Gibt es schon einen Pull Request zum Branch,
-   keinen zweiten öffnen.
-4. Ist etwas unklar, eine Entscheidung nötig oder eine Rechtsfrage berührt:
-   nicht raten, sondern im Issue fragen und aufhören.
+1. [CHANGELOG.md](CHANGELOG.md) unter `[Unreleased]`: was sich für Nutzer ändert.
+2. [ROADMAP.md](ROADMAP.md): Status auf ✅, falls dort.
+3. Pull Request selbst öffnen (`gh pr create`), Titel wie das Issue,
+   `Closes #<Nummer>`, dazu zwei, drei Sätze, was man als Nutzer konkret
+   ausprobiert ("In der App einen Termin öffnen, Zusagen, ..."). Der Mensch
+   prüft vom Handy. Kein zweiter PR zum selben Branch.
+4. Unklar, Entscheidung nötig oder Rechtsfrage: im Issue fragen und aufhören.
