@@ -10,3 +10,30 @@ next-env.d.ts
 scratch
 # Wird von scripts/copy-maplibre-worker.mjs aus node_modules erzeugt
 public/maplibre/
+
+# --- AppDashboard: nie hochladen ---
+.DS_Store
+node_modules/
+.next/
+dist/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.venv/
+venv*/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.xlsx
+.data/
+modelle/
+*.bin
+*.pem
+*.p12
+*.key
