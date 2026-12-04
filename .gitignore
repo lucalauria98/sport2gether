@@ -37,3 +37,6 @@ modelle/
 *.pem
 *.p12
 *.key
+
+# Lokale Claude-Einstellungen
+.claude/settings.local.json
